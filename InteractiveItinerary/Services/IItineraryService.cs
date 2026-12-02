@@ -31,8 +31,11 @@ namespace InteractiveItinerary.Services
         /// </summary>
         Task<StopDTO> UpdateStopAsync(int itineraryId, int stopId, StopRequestDTO dto, CancellationToken cancellationToken = default);
 
-        /// <summary>Returns the ordered stops (with coordinates) for an itinerary, or <c>null</c> if the itinerary does not exist.</summary>
-        Task<IReadOnlyList<StopDTO>?> GetStopsAsync(int itineraryId, CancellationToken cancellationToken = default);
+        /// <summary>Returns the ordered stops (with coordinates) for an itinerary, or <c>null</c> if not found or hidden.</summary>
+        Task<IReadOnlyList<StopDTO>?> GetStopsAsync(int itineraryId, bool includeDrafts = true, CancellationToken cancellationToken = default);
+
+        /// <summary>Returns a single stop belonging to <paramref name="itineraryId"/>, or <c>null</c> if not found or hidden.</summary>
+        Task<StopDTO?> GetStopByIdAsync(int itineraryId, int stopId, bool includeDrafts = true, CancellationToken cancellationToken = default);
 
         /// <summary>Removes a stop association from a draft itinerary after validating that the itinerary exists, is still in draft status,
         /// and includes the target stop.</summary>
@@ -45,5 +48,10 @@ namespace InteractiveItinerary.Services
             int itineraryId,
             IReadOnlyList<int> stopIds,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Validates publishing preconditions and transitions a DRAFT itinerary to PUBLISHED in a transaction.
+        /// </summary>
+        Task<ItineraryDTO> PublishAsync(int itineraryId, CancellationToken cancellationToken = default);
     }
 }

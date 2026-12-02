@@ -128,5 +128,45 @@ namespace InteractiveItinerary.Tests
             var repo = new ItineraryRepository(ctx);
             await Assert.ThrowsAsync<DbUpdateException>(() => repo.AddAsync(invalid));
         }
+
+        [Theory]
+        [InlineData("   ", 41.9, 12.5, "Valid Addr")]
+        [InlineData("Valid", -90.0001, 12.5, "Valid Addr")]
+        [InlineData("Valid", 90.0001, 12.5, "Valid Addr")]
+        [InlineData("Valid", 41.9, -180.0001, "Valid Addr")]
+        [InlineData("Valid", 41.9, 180.0001, "Valid Addr")]
+        [InlineData("Valid", double.NaN, 12.5, "Valid Addr")]
+        [InlineData("Valid", 41.9, 12.5, "   ")]
+        public void StopRequestDto_BlankNameOrInvalidCoordinates_FailsValidation(
+            string name, double lat, double lon, string address)
+        {
+            var dto = new StopRequestDTO
+            {
+                Name = name,
+                Description = "Valid desc",
+                Latitude = lat,
+                Longitude = lon,
+                Address = address
+            };
+
+            Assert.NotEmpty(Validate(dto));
+        }
+
+        [Theory]
+        [InlineData(-90.0, -180.0)]
+        [InlineData(90.0, 180.0)]
+        public void StopRequestDto_ValidBoundaryCoordinates_PassesValidation(double lat, double lon)
+        {
+            var dto = new StopRequestDTO
+            {
+                Name = "Valid Stop",
+                Description = "Valid desc",
+                Latitude = lat,
+                Longitude = lon,
+                Address = "Valid Addr"
+            };
+
+            Assert.Empty(Validate(dto));
+        }
     }
 }

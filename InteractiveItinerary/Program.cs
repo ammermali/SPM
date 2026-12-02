@@ -37,6 +37,8 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AuthorizationPolicies.CanCreateItinerary, policy =>
         policy.RequireRole(AppRoles.Editor));
+    options.AddPolicy(AuthorizationPolicies.CanManageItineraries, policy =>
+        policy.RequireRole(AppRoles.Editor));
 });
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationMiddlewareResultHandler>();
 

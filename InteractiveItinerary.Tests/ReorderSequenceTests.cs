@@ -61,9 +61,9 @@ namespace InteractiveItinerary.Tests
 
             using (var ctx = db.CreateContext())
             {
-                var s1 = TestSqliteDb.MakeStop("Stop 1");
-                var s2 = TestSqliteDb.MakeStop("Stop 2");
-                var s3 = TestSqliteDb.MakeStop("Stop 3");
+                var s1 = TestSqliteDb.MakeStop("Stop 1", 41.91, 12.51);
+                var s2 = TestSqliteDb.MakeStop("Stop 2", 41.92, 12.52);
+                var s3 = TestSqliteDb.MakeStop("Stop 3", 41.93, 12.53);
                 ctx.Stops.AddRange(s1, s2, s3);
                 await ctx.SaveChangesAsync();
                 (s1Id, s2Id, s3Id) = (s1.Id, s2.Id, s3.Id);
@@ -102,9 +102,9 @@ namespace InteractiveItinerary.Tests
 
             using (var ctx = db.CreateContext())
             {
-                var s1 = TestSqliteDb.MakeStop("Linked 1");
-                var s2 = TestSqliteDb.MakeStop("Linked 2");
-                var unlinked = TestSqliteDb.MakeStop("Unlinked");
+                var s1 = TestSqliteDb.MakeStop("Linked 1", 41.91, 12.51);
+                var s2 = TestSqliteDb.MakeStop("Linked 2", 41.92, 12.52);
+                var unlinked = TestSqliteDb.MakeStop("Unlinked", 41.93, 12.53);
                 ctx.Stops.AddRange(s1, s2, unlinked);
                 await ctx.SaveChangesAsync();
                 (s1Id, s2Id, unlinkedStopId) = (s1.Id, s2.Id, unlinked.Id);

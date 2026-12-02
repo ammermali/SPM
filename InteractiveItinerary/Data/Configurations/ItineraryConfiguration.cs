@@ -17,6 +17,7 @@ namespace InteractiveItinerary.Data.Configurations
             {
                 table.HasCheckConstraint("CK_Itineraries_Status", "\"Status\" IN ('DRAFT', 'PUBLISHED')");
                 table.HasCheckConstraint("CK_Itineraries_UpdatedAt", "\"UpdatedAt\" >= \"CreatedAt\"");
+                table.HasCheckConstraint("CK_Itineraries_PublishedAt", "\"Status\" <> 'PUBLISHED' OR \"PublishedAt\" IS NOT NULL");
             });
 
             builder.HasKey(i => i.Id);
@@ -36,6 +37,9 @@ namespace InteractiveItinerary.Data.Configurations
             // timestamps are always written in UTC, so mark them as UTC when read back.
             builder.Property(i => i.CreatedAt).IsRequired().HasConversion(UtcConverter);
             builder.Property(i => i.UpdatedAt).IsRequired().HasConversion(UtcConverter);
+            builder.Property(i => i.PublishedAt).HasConversion(
+                v => v.HasValue ? (v.Value.Kind == DateTimeKind.Utc ? v.Value : v.Value.ToUniversalTime()) : (DateTime?)null,
+                v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : (DateTime?)null);
 
             builder.HasIndex(i => i.Status);
 

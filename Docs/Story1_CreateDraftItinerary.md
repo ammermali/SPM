@@ -50,21 +50,6 @@ sequenceDiagram
 
 ---
 
-## Current Architecture
-
-| Layer | Folder / Files | Responsibility |
-|---|---|---|
-| **API / Presentation** | `Controllers/ItinerariesController.cs` | Exposes HTTP endpoints, enforces `CanCreateItinerary` policy / `Editor` role, maps exceptions to `ApiErrorResponse` |
-| **Security (Placeholder)** | `Security/AppRoles.cs`, `HeaderRoleAuthHandler.cs`, `ApiAuthorizationMiddlewareResultHandler.cs` | Defines `Editor` / `Viewer` roles, `CanCreateItinerary` policy, reads `X-User-Role` header, formats `403 Forbidden` as `ApiErrorResponse` |
-| **DTOs** | `DTO/CreateItineraryDTO.cs`, `ItineraryDTO.cs`, `ApiErrorResponse.cs` | Separates creation input (no `Id`, `Stops`, or `Status`) from full response payloads and structured errors |
-| **Service** | `Services/IItineraryService.cs`, `ItineraryService.cs` | Business rules for Story 1: maps `CreateItineraryDTO` to `Itinerary` and forces `ItineraryStatus.DRAFT` |
-| **Repository** | `Repositories/IItineraryRepository.cs`, `ItineraryRepository.cs` | EF Core data access for `Itinerary` aggregates, including ordered many-to-many `Stops` |
-| **Persistence** | `Data/ItineraryDbContext.cs`, `Data/Configurations/`, `Data/Migrations/`, `Data/Scripts/InitialCreate.sql` | SQLite EF Core context, fluent table/constraint mapping, automatic UTC timestamps, migrations (applied at startup) |
-| **Entities** | `Entities/Itinerary.cs`, `Stop.cs`, `Location.cs`, `ItineraryStatus.cs`, `ItineraryStop.cs` | Domain entities and DataAnnotation constraints |
-| **Tests** | `../InteractiveItinerary.Tests/` + `.github/workflows/dotnet-tests.yml` | 59 xUnit tests using in-memory SQLite (`TestSqliteDb.cs`), run automatically on push/PR via GitHub Actions |
-
----
-
 ## Endpoints
 
 ### `POST /api/itineraries/create`

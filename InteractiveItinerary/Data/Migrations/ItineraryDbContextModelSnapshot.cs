@@ -35,6 +35,9 @@ namespace InteractiveItinerary.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -57,6 +60,8 @@ namespace InteractiveItinerary.Data.Migrations
 
                     b.ToTable("Itineraries", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Itineraries_PublishedAt", "\"Status\" <> 'PUBLISHED' OR \"PublishedAt\" IS NOT NULL");
+
                             t.HasCheckConstraint("CK_Itineraries_Status", "\"Status\" IN ('DRAFT', 'PUBLISHED')");
 
                             t.HasCheckConstraint("CK_Itineraries_UpdatedAt", "\"UpdatedAt\" >= \"CreatedAt\"");

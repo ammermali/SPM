@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations;
 using InteractiveItinerary.Exceptions;
 
 namespace InteractiveItinerary.Entities
@@ -32,8 +31,59 @@ namespace InteractiveItinerary.Entities
         [Required]
         public DateTime UpdatedAt { get; set; }
 
+        /// <summary>Set automatically (UTC) when the itinerary transitions from DRAFT to PUBLISHED.</summary>
+        public DateTime? PublishedAt { get; set; }
+
         [MaxLength(200, ErrorMessage = "Geographic area cannot exceed 200 characters.")]
         public string? GeographicArea { get; set; }
+
+        /// <summary>
+        /// Adds a stop to this draft itinerary, enforcing DRAFT status and uniqueness within the route.
+        /// </summary>
+        public void AddStop(Stop stop)
+        {
+            ArgumentNullException.ThrowIfNull(stop);
+            EnsureDraft("add stops to");
+
+            if ((stop.Id > 0 && Stops.Any(s => s.Id == stop.Id)) || (stop.Id == 0 && Stops.Contains(stop)))
+                throw new InvalidOperationException($"Stop with Id {stop.Id} is already in itinerary {Id}.");
+
+            if (stop.Location.Address is not null)
+                EnsureNoDuplicateCoordinates(stop.Location.Latitude, stop.Location.Longitude);
+
+            Stops.Add(stop);
+        }
+
+        /// <summary>
+        /// Updates an existing stop belonging to this draft itinerary.
+        /// </summary>
+        public Stop EditStop(int stopId, string name, string description, Location location)
+        {
+            EnsureDraft("edit stops on");
+
+            var stop = Stops.FirstOrDefault(s => s.Id == stopId)
+                ?? throw new KeyNotFoundException($"Stop with Id {stopId} is not part of itinerary {Id}.");
+
+            EnsureNoDuplicateCoordinates(location.Latitude, location.Longitude, stop);
+
+            stop.Name = name;
+            stop.Description = description;
+            stop.Location = location;
+            return stop;
+        }
+
+        /// <summary>
+        /// Removes a stop association from this draft itinerary.
+        /// </summary>
+        public void RemoveStop(int stopId)
+        {
+            EnsureDraft("remove stops from");
+
+            var stop = Stops.FirstOrDefault(s => s.Id == stopId)
+                ?? throw new KeyNotFoundException($"Stop with Id {stopId} is not associated with itinerary {Id}.");
+
+            Stops.Remove(stop);
+        }
 
         /// <summary>
         /// Reorders the stops currently linked to this draft itinerary according to <paramref name="stopIds"/>.
@@ -41,10 +91,7 @@ namespace InteractiveItinerary.Entities
         public void ReorderStops(IReadOnlyList<int> stopIds)
         {
             ArgumentNullException.ThrowIfNull(stopIds);
-
-            if (Status != ItineraryStatus.DRAFT)
-                throw new InvalidOperationException($"Cannot reorder stops on itinerary {Id} because its status is {Status}; " +
-                    $"only DRAFT itineraries can be modified.");
+            EnsureDraft("reorder stops on");
 
             if (stopIds.Count == 0)
                 throw new ArgumentException("The stop sequence cannot be empty.", nameof(stopIds));
@@ -74,6 +121,59 @@ namespace InteractiveItinerary.Entities
 
             Stops.Clear();
             Stops.AddRange(reorderedStops);
+        }
+
+        /// <summary>
+        /// Validates publishing preconditions and transitions this itinerary from DRAFT to PUBLISHED.
+        /// Once published, the itinerary becomes immutable (it cannot be edited, though it can be deleted).
+        /// </summary>
+        public void Publish()
+        {
+            EnsureDraft("publish");
+
+            if (string.IsNullOrWhiteSpace(Title))
+                throw new InvalidOperationException("Itinerary must have a title before publishing.");
+
+            if (string.IsNullOrWhiteSpace(Theme))
+                throw new InvalidOperationException("Itinerary must have a theme before publishing.");
+
+            if (Stops.Count < 2)
+                throw new InvalidOperationException("Itinerary must have at least 2 stops before publishing.");
+
+            EnsureDistinctStops();
+
+            Status = ItineraryStatus.PUBLISHED;
+            PublishedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Ensures no other stop in this itinerary already has the given coordinates.</summary>
+        public void EnsureNoDuplicateCoordinates(double latitude, double longitude, Stop? excludeStop = null)
+        {
+            if (Stops.Any(s => !ReferenceEquals(s, excludeStop)
+                && s.Location.Latitude == latitude
+                && s.Location.Longitude == longitude))
+            {
+                throw new InvalidOperationException(
+                    $"Itinerary {Id} already contains a stop at coordinates ({latitude}, {longitude}).");
+            }
+        }
+
+        private void EnsureDistinctStops()
+        {
+            if (Stops.Where(s => s.Id > 0).Select(s => s.Id).Distinct().Count() != Stops.Count(s => s.Id > 0))
+                throw new InvalidOperationException("Itinerary cannot contain duplicate stops.");
+
+            if (Stops.Select(s => (s.Location.Latitude, s.Location.Longitude)).Distinct().Count() != Stops.Count)
+                throw new InvalidOperationException("Itinerary cannot contain stops with duplicate coordinates.");
+        }
+
+        private void EnsureDraft(string operation)
+        {
+            if (Status != ItineraryStatus.DRAFT)
+            {
+                throw new ItineraryStateConflictException(
+                    $"Cannot {operation} itinerary {Id} because its status is {Status}; only DRAFT itineraries can be modified.");
+            }
         }
     }
 }

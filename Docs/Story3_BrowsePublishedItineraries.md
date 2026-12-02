@@ -36,18 +36,6 @@ sequenceDiagram
 
 ---
 
-## Current Architecture (S3 Readiness)
-
-| Layer | Current State for S3 | What Remains for S3 |
-|---|---|---|
-| **Entities & DB** | `ItineraryStatus.PUBLISHED` exists; `Itineraries.Status` is stored as text with index `IX_Itineraries_Status` | No schema changes required |
-| **Repository** | `IItineraryRepository.GetByStatusAsync(ItineraryStatus.PUBLISHED)` returns read-only (`AsNoTracking`) published itineraries with ordered stops | Optionally add a parameterized query `GetPublishedAsync(theme, geographicArea)` to filter in SQL instead of in memory |
-| **Service** | `ItineraryService` has `GetByIdAsync` and `GetStopsAsync` (no status filtering yet) | Add `GetPublishedAsync(string? theme, string? geographicArea)` and guard `GetByIdAsync` / `GetStopsAsync` for public callers |
-| **API / Controller** | `ItinerariesController` exposes `GET /api/itineraries/{id}` and `GET /api/itineraries/{id}/stops` with `CanViewItinerary` `DRAFT` filtering | Add `GET /api/itineraries/published` (`[AllowAnonymous]`) |
-| **Security** | `HeaderRoleAuthHandler` + `AppRoles.Viewer` / `AppRoles.Editor`; non-`Editor` callers cannot view `DRAFT`s by ID | No additional security changes needed for S3 |
-
----
-
 ## Endpoints (Target Contract)
 
 ### `GET /api/itineraries/published` *(Planned)*

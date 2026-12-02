@@ -24,6 +24,8 @@ namespace InteractiveItinerary.DTO
 
         public DateTime UpdatedAt { get; set; }
 
+        public DateTime? PublishedAt { get; set; }
+
         [MaxLength(200, ErrorMessage = "Geographic area cannot exceed 200 characters.")]
         public string? GeographicArea { get; set; }
 
@@ -41,6 +43,7 @@ namespace InteractiveItinerary.DTO
             Status = itinerary.Status;
             CreatedAt = itinerary.CreatedAt;
             UpdatedAt = itinerary.UpdatedAt;
+            PublishedAt = itinerary.PublishedAt;
             GeographicArea = itinerary.GeographicArea;
         }
     }

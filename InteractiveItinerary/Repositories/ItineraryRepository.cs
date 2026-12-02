@@ -51,6 +51,21 @@ namespace InteractiveItinerary.Repositories
             // Snapshot first: 'itinerary' may be the same tracked instance returned by GetByIdAsync.
             var incomingStops = itinerary.Stops.ToList();
 
+            var persistedStatus = await _context.Itineraries
+                .AsNoTracking()
+                .Where(i => i.Id == itinerary.Id)
+                .Select(i => (ItineraryStatus?)i.Status)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (persistedStatus is null)
+                return false;
+
+            if (persistedStatus == ItineraryStatus.PUBLISHED)
+            {
+                throw new Exceptions.ItineraryStateConflictException(
+                    $"Itinerary {itinerary.Id} is PUBLISHED and immutable; it cannot be modified.");
+            }
+
             var existing = await _context.Itineraries
                 .Include(i => i.Stops)
                 .FirstOrDefaultAsync(i => i.Id == itinerary.Id, cancellationToken);
@@ -62,6 +77,7 @@ namespace InteractiveItinerary.Repositories
             existing.Description = itinerary.Description;
             existing.Theme = itinerary.Theme;
             existing.Status = itinerary.Status;
+            existing.PublishedAt = itinerary.PublishedAt;
             existing.GeographicArea = itinerary.GeographicArea;
             // CreatedAt / UpdatedAt are managed by ItineraryDbContext.
 
@@ -107,20 +123,75 @@ namespace InteractiveItinerary.Repositories
                 .AsNoTracking()
                 .FirstOrDefaultAsync(s => s.Id == stopId, cancellationToken);
 
-        public async Task<bool> UpdateStopAsync(Stop stop, CancellationToken cancellationToken = default)
+        public async Task<Stop?> UpdateStopAsync(Stop stop, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stop);
 
+            var newName = stop.Name;
+            var newDescription = stop.Description;
+            var newLocation = stop.Location;
+
             var existing = await _context.Stops.FindAsync(new object[] { stop.Id }, cancellationToken);
             if (existing is null)
-                return false;
+                return null;
 
-            existing.Name = stop.Name;
-            existing.Description = stop.Description;
-            existing.Location = stop.Location;
+            var hasPublished = await _context.ItineraryStops
+                .Where(j => j.StopId == existing.Id)
+                .Join(
+                    _context.Itineraries.Where(i => i.Status == ItineraryStatus.PUBLISHED),
+                    j => j.ItineraryId,
+                    i => i.Id,
+                    (j, _) => j)
+                .AnyAsync(cancellationToken);
 
-            await _context.SaveChangesAsync(cancellationToken);
-            return true;
+            if (!hasPublished)
+            {
+                existing.Name = newName;
+                existing.Description = newDescription;
+                existing.Location = newLocation;
+                await _context.SaveChangesAsync(cancellationToken);
+                return existing;
+            }
+
+            // Keep Stop1 unchanged for PUBLISHED itineraries; create Stop2 with updated data for DRAFT itineraries.
+            await _context.Entry(existing).ReloadAsync(cancellationToken);
+
+            var updatedClone = new Stop
+            {
+                Name = newName,
+                Description = newDescription,
+                Location = newLocation
+            };
+
+            await ExecuteInTransactionAsync(async ct =>
+            {
+                _context.Stops.Add(updatedClone);
+                await _context.SaveChangesAsync(ct);
+
+                var draftLinks = await _context.ItineraryStops
+                    .Where(j => j.StopId == existing.Id)
+                    .Join(
+                        _context.Itineraries.Where(i => i.Status == ItineraryStatus.DRAFT),
+                        j => j.ItineraryId,
+                        i => i.Id,
+                        (j, _) => j)
+                    .ToListAsync(ct);
+
+                foreach (var link in draftLinks)
+                {
+                    _context.ItineraryStops.Remove(link);
+                    _context.ItineraryStops.Add(new ItineraryStop
+                    {
+                        ItineraryId = link.ItineraryId,
+                        StopId = updatedClone.Id,
+                        Position = link.Position
+                    });
+                }
+
+                await _context.SaveChangesAsync(ct);
+            }, cancellationToken);
+
+            return updatedClone;
         }
 
         private async Task<IReadOnlyList<Itinerary>> QueryReadOnlyAsync(

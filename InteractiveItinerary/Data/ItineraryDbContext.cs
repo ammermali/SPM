@@ -62,6 +62,8 @@ namespace InteractiveItinerary.Data
                     case EntityState.Added:
                         entry.Entity.CreatedAt = now;
                         entry.Entity.UpdatedAt = now;
+                        if (entry.Entity.Status == ItineraryStatus.PUBLISHED && entry.Entity.PublishedAt is null)
+                            entry.Entity.PublishedAt = now;
                         break;
 
                     case EntityState.Modified:

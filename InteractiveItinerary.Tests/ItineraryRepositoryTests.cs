@@ -282,5 +282,42 @@ namespace InteractiveItinerary.Tests
                 Assert.Null(await repo.GetStopByIdAsync(9999));
             }
         }
+
+        [Fact]
+        public async Task PublishedItinerary_IsImmutableForUpdate_ButCanBeDeleted()
+        {
+            using var db = new TestSqliteDb();
+            int id;
+
+            using (var ctx = db.CreateContext())
+            {
+                var repo = new ItineraryRepository(ctx);
+                var it = new Itinerary
+                {
+                    Title = "Published Route",
+                    Theme = "Art",
+                    Stops = { TestSqliteDb.MakeStop("S1", 41.91, 12.51), TestSqliteDb.MakeStop("S2", 41.92, 12.52) }
+                };
+                await repo.AddAsync(it);
+                it.Publish();
+                Assert.True(await repo.UpdateAsync(it));
+                id = it.Id;
+            }
+
+            using (var ctx = db.CreateContext())
+            {
+                var repo = new ItineraryRepository(ctx);
+                var loaded = await repo.GetByIdAsync(id);
+                Assert.NotNull(loaded);
+                Assert.Equal(ItineraryStatus.PUBLISHED, loaded.Status);
+                Assert.NotNull(loaded.PublishedAt);
+                Assert.Equal(DateTimeKind.Utc, loaded.PublishedAt.Value.Kind);
+
+                loaded.Title = "Mutated";
+                await Assert.ThrowsAsync<Exceptions.ItineraryStateConflictException>(() => repo.UpdateAsync(loaded));
+                Assert.True(await repo.DeleteAsync(id));
+                Assert.False(await repo.ExistsAsync(id));
+            }
+        }
     }
 }

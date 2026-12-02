@@ -42,8 +42,12 @@ namespace InteractiveItinerary.Repositories
         /// <summary>Returns a single stop by its <paramref name="stopId"/>, or <c>null</c> if not found (read-only).</summary>
         Task<Stop?> GetStopByIdAsync(int stopId, CancellationToken cancellationToken = default);
 
-        /// <summary>Updates an existing stop's fields and location. Returns <c>false</c> if not found.</summary>
-        Task<bool> UpdateStopAsync(Stop stop, CancellationToken cancellationToken = default);
+        /// <summary>
+        /// Updates a stop for DRAFT itineraries. If any PUBLISHED itinerary also references this stop,
+        /// keeps the original stop unchanged for PUBLISHED itineraries and clones an updated stop for DRAFT itineraries.
+        /// Returns <c>null</c> if the stop is not found.
+        /// </summary>
+        Task<Stop?> UpdateStopAsync(Stop stop, CancellationToken cancellationToken = default);
 
         /// <summary>Defines the repository contract to unlink a specific stop from an itinerary and shift subsequent stop positions down by one. </summary>
         Task<bool> RemoveStopAssociationAsync(int itineraryId, int stopId, CancellationToken cancellationToken = default);

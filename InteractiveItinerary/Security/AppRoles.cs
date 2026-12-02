@@ -12,5 +12,6 @@ namespace InteractiveItinerary.Security
     public static class AuthorizationPolicies
     {
         public const string CanCreateItinerary = "CanCreateItinerary";
+        public const string CanManageItineraries = "CanManageItineraries";
     }
 }

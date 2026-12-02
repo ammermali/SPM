@@ -287,5 +287,77 @@ namespace InteractiveItinerary.Tests
                 Assert.Equal(45.0, stops![0].Latitude);
             }
         }
+
+        [Fact]
+        public async Task UpdateStopAsync_SharedStopWithPublished_ClonesStopForDraftsAndKeepsOriginalForPublished()
+        {
+            using var db = new TestSqliteDb();
+            int draft1Id, draft2Id, publishedId, stop1Id;
+
+            using (var ctx = db.CreateContext())
+            {
+                var repo = new ItineraryRepository(ctx);
+                var stop1 = TestSqliteDb.MakeStop("Original Stop", 41.9, 12.5);
+                var draft1 = await repo.AddAsync(new Itinerary
+                {
+                    Title = "Draft 1",
+                    Status = ItineraryStatus.DRAFT,
+                    Stops = { stop1 }
+                });
+                draft1Id = draft1.Id;
+                stop1Id = draft1.Stops[0].Id;
+
+                var draft2 = await repo.AddAsync(new Itinerary
+                {
+                    Title = "Draft 2",
+                    Status = ItineraryStatus.DRAFT,
+                    Stops = { new Stop { Id = stop1Id } }
+                });
+                draft2Id = draft2.Id;
+
+                var published = await repo.AddAsync(new Itinerary
+                {
+                    Title = "Published Route",
+                    Status = ItineraryStatus.PUBLISHED,
+                    Stops = { new Stop { Id = stop1Id } }
+                });
+                publishedId = published.Id;
+            }
+
+            StopDTO updatedDto;
+            using (var ctx = db.CreateContext())
+            {
+                var svc = new ItineraryService(new ItineraryRepository(ctx));
+                updatedDto = await svc.UpdateStopAsync(draft1Id, stop1Id, new StopRequestDTO
+                {
+                    Name = "Updated Stop",
+                    Description = "Updated desc",
+                    Latitude = 41.91,
+                    Longitude = 12.51,
+                    Address = "Updated Addr"
+                });
+            }
+
+            Assert.NotEqual(stop1Id, updatedDto.Id);
+            Assert.Equal("Updated Stop", updatedDto.Name);
+
+            using (var ctx = db.CreateContext())
+            {
+                var repo = new ItineraryRepository(ctx);
+
+                var reloadedPublished = await repo.GetByIdAsync(publishedId);
+                Assert.NotNull(reloadedPublished);
+                Assert.Equal(ItineraryStatus.PUBLISHED, reloadedPublished.Status);
+                Assert.Equal(stop1Id, reloadedPublished.Stops[0].Id);
+                Assert.Equal("Original Stop", reloadedPublished.Stops[0].Name);
+
+                var reloadedDraft1 = await repo.GetByIdAsync(draft1Id);
+                var reloadedDraft2 = await repo.GetByIdAsync(draft2Id);
+                Assert.Equal(updatedDto.Id, reloadedDraft1!.Stops[0].Id);
+                Assert.Equal("Updated Stop", reloadedDraft1.Stops[0].Name);
+                Assert.Equal(updatedDto.Id, reloadedDraft2!.Stops[0].Id);
+                Assert.Equal("Updated Stop", reloadedDraft2.Stops[0].Name);
+            }
+        }
     }
 }
