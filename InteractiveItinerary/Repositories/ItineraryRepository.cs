@@ -247,5 +247,20 @@ namespace InteractiveItinerary.Repositories
             await _context.SaveChangesAsync(cancellationToken);
             return true;
         }
+
+        public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+
+            if (!_context.Database.IsRelational())
+            {
+                await action(cancellationToken);
+                return;
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            await action(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
     }
 }

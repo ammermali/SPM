@@ -1,9 +1,10 @@
 using InteractiveItinerary.DTO;
+using InteractiveItinerary.Entities;
+using InteractiveItinerary.Exceptions;
 using InteractiveItinerary.Security;
 using InteractiveItinerary.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using InteractiveItinerary.Exceptions;
 
 namespace InteractiveItinerary.Controllers
 {
@@ -24,13 +25,8 @@ namespace InteractiveItinerary.Controllers
         public async Task<ActionResult<ItineraryDTO>> GetById(int id, CancellationToken cancellationToken)
         {
             var itinerary = await _itineraryService.GetByIdAsync(id, cancellationToken);
-            if (itinerary is null)
-            {
-                return NotFound(new ApiErrorResponse(
-                    StatusCodes.Status404NotFound,
-                    "NotFound",
-                    $"Itinerary with id {id} was not found."));
-            }
+            if (!CanViewItinerary(itinerary))
+                return ItineraryNotFound(id);
 
             return Ok(itinerary);
         }
@@ -44,35 +40,11 @@ namespace InteractiveItinerary.Controllers
             [FromBody] CreateItineraryDTO? dto,
             CancellationToken cancellationToken)
         {
-            // Explicit check so direct controller calls (outside the auth middleware) also enforce the role.
-            if (!User.IsInRole(AppRoles.Editor))
+            return await ExecuteEditorActionAsync(dto, "create an itinerary", async body =>
             {
-                return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse(
-                    StatusCodes.Status403Forbidden,
-                    "Forbidden",
-                    $"You do not have the required role ({AppRoles.Editor}) to create an itinerary."));
-            }
-
-            if (dto is null)
-            {
-                return BadRequest(new ApiErrorResponse(
-                    StatusCodes.Status400BadRequest,
-                    "ValidationError",
-                    "Request body is required."));
-            }
-
-            try
-            {
-                var created = await _itineraryService.CreateDraftAsync(dto, cancellationToken);
+                var created = await _itineraryService.CreateDraftAsync(body, cancellationToken);
                 return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
-            {
-                return BadRequest(new ApiErrorResponse(
-                    StatusCodes.Status400BadRequest,
-                    "ValidationError",
-                    ex.Message));
-            }
+            });
         }
 
         [HttpGet("{id:int}/stops")]
@@ -80,14 +52,13 @@ namespace InteractiveItinerary.Controllers
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<IReadOnlyList<StopDTO>>> GetStops(int id, CancellationToken cancellationToken)
         {
+            var itinerary = await _itineraryService.GetByIdAsync(id, cancellationToken);
+            if (!CanViewItinerary(itinerary))
+                return ItineraryNotFound(id);
+
             var stops = await _itineraryService.GetStopsAsync(id, cancellationToken);
             if (stops is null)
-            {
-                return NotFound(new ApiErrorResponse(
-                    StatusCodes.Status404NotFound,
-                    "NotFound",
-                    $"Itinerary with id {id} was not found."));
-            }
+                return ItineraryNotFound(id);
 
             return Ok(stops);
         }
@@ -98,40 +69,17 @@ namespace InteractiveItinerary.Controllers
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<ActionResult<StopDTO>> AddStop(
             int id,
             [FromBody] StopRequestDTO? dto,
             CancellationToken cancellationToken)
         {
-            if (!User.IsInRole(AppRoles.Editor))
+            return await ExecuteEditorActionAsync(dto, "modify an itinerary's stops", async body =>
             {
-                return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse(
-                    StatusCodes.Status403Forbidden,
-                    "Forbidden",
-                    $"You do not have the required role ({AppRoles.Editor}) to modify an itinerary's stops."));
-            }
-
-            if (dto is null)
-            {
-                return BadRequest(new ApiErrorResponse(
-                    StatusCodes.Status400BadRequest,
-                    "ValidationError",
-                    "Request body is required."));
-            }
-
-            try
-            {
-                var created = await _itineraryService.AddStopAsync(id, dto, cancellationToken);
+                var created = await _itineraryService.AddStopAsync(id, body, cancellationToken);
                 return CreatedAtAction(nameof(GetStops), new { id }, created);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new ApiErrorResponse(StatusCodes.Status404NotFound, "NotFound", ex.Message));
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return BadRequest(new ApiErrorResponse(StatusCodes.Status400BadRequest, "ValidationError", ex.Message));
-            }
+            });
         }
 
         [HttpPut("{id:int}/stops/{stopId:int}")]
@@ -140,41 +88,18 @@ namespace InteractiveItinerary.Controllers
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<ActionResult<StopDTO>> UpdateStop(
             int id,
             int stopId,
             [FromBody] StopRequestDTO? dto,
             CancellationToken cancellationToken)
         {
-            if (!User.IsInRole(AppRoles.Editor))
+            return await ExecuteEditorActionAsync(dto, "modify an itinerary's stops", async body =>
             {
-                return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse(
-                    StatusCodes.Status403Forbidden,
-                    "Forbidden",
-                    $"You do not have the required role ({AppRoles.Editor}) to modify an itinerary's stops."));
-            }
-
-            if (dto is null)
-            {
-                return BadRequest(new ApiErrorResponse(
-                    StatusCodes.Status400BadRequest,
-                    "ValidationError",
-                    "Request body is required."));
-            }
-
-            try
-            {
-                var updated = await _itineraryService.UpdateStopAsync(id, stopId, dto, cancellationToken);
+                var updated = await _itineraryService.UpdateStopAsync(id, stopId, body, cancellationToken);
                 return Ok(updated);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new ApiErrorResponse(StatusCodes.Status404NotFound, "NotFound", ex.Message));
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-            {
-                return BadRequest(new ApiErrorResponse(StatusCodes.Status400BadRequest, "ValidationError", ex.Message));
-            }
+            });
         }
 
         [HttpDelete("{id:int}/stops/{stopId:int}")]
@@ -183,29 +108,17 @@ namespace InteractiveItinerary.Controllers
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> RemoveStop(int id, int stopId, CancellationToken cancellationToken)
         {
-            if (!User.IsInRole(AppRoles.Editor))
-            {
-                return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse(
-                    StatusCodes.Status403Forbidden,
-                    "Forbidden",
-                    $"You do not have the required role ({AppRoles.Editor}) to remove a stop from an itinerary."));
-            }
+            if (EnsureEditorRole("remove a stop from an itinerary") is { } forbidden)
+                return forbidden;
 
-            try
+            return await ExecuteServiceCallAsync(async () =>
             {
                 await _itineraryService.RemoveStopAsync(id, stopId, cancellationToken);
                 return NoContent();
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new ApiErrorResponse(StatusCodes.Status404NotFound, "NotFound", ex.Message));
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new ApiErrorResponse(StatusCodes.Status400BadRequest, "InvalidOperation", ex.Message));
-            }
+            });
         }
 
         [HttpPatch("{id:int}/stops/reorder")]
@@ -216,19 +129,45 @@ namespace InteractiveItinerary.Controllers
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<ActionResult<IReadOnlyList<StopDTO>>> ReorderStops(
-    int id,
-    [FromBody] ReorderStopsDTO? dto,
-    CancellationToken cancellationToken)
+            int id,
+            [FromBody] ReorderStopsDTO? dto,
+            CancellationToken cancellationToken)
         {
-            if (!User.IsInRole(AppRoles.Editor))
+            return await ExecuteEditorActionAsync(dto, "reorder an itinerary's stops", async body =>
             {
-                return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse(
-                    StatusCodes.Status403Forbidden,
-                    "Forbidden",
-                    $"You do not have the required role ({AppRoles.Editor}) to reorder an itinerary's stops."));
-            }
+                var reordered = await _itineraryService.ReorderStopsAsync(id, body.StopIds, cancellationToken);
+                return Ok(reordered);
+            });
+        }
 
-            if (dto is null)
+        private bool CanViewItinerary(ItineraryDTO? itinerary)
+            => itinerary is not null && (itinerary.Status == ItineraryStatus.PUBLISHED || User.IsInRole(AppRoles.Editor));
+
+        private ActionResult ItineraryNotFound(int id)
+            => NotFound(new ApiErrorResponse(StatusCodes.Status404NotFound, "NotFound", $"Itinerary with id {id} was not found."));
+
+        private ActionResult? EnsureEditorRole(string actionDescription)
+        {
+            // Explicit check so direct controller calls (outside the auth middleware) also enforce the role.
+            if (User.IsInRole(AppRoles.Editor))
+                return null;
+
+            return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse(
+                StatusCodes.Status403Forbidden,
+                "Forbidden",
+                $"You do not have the required role ({AppRoles.Editor}) to {actionDescription}."));
+        }
+
+        private async Task<ActionResult> ExecuteEditorActionAsync<TBody>(
+            TBody? body,
+            string actionDescription,
+            Func<TBody, Task<ActionResult>> action)
+            where TBody : class
+        {
+            if (EnsureEditorRole(actionDescription) is { } forbidden)
+                return forbidden;
+
+            if (body is null)
             {
                 return BadRequest(new ApiErrorResponse(
                     StatusCodes.Status400BadRequest,
@@ -236,10 +175,14 @@ namespace InteractiveItinerary.Controllers
                     "Request body is required."));
             }
 
+            return await ExecuteServiceCallAsync(() => action(body));
+        }
+
+        private async Task<ActionResult> ExecuteServiceCallAsync(Func<Task<ActionResult>> action)
+        {
             try
             {
-                var reordered = await _itineraryService.ReorderStopsAsync(id, dto.StopIds, cancellationToken);
-                return Ok(reordered);
+                return await action();
             }
             catch (KeyNotFoundException ex)
             {

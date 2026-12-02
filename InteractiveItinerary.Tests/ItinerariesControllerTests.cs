@@ -194,5 +194,42 @@ namespace InteractiveItinerary.Tests
             Assert.Equal(StatusCodes.Status400BadRequest, error.Status);
             Assert.Equal("ValidationError", error.Error);
         }
+
+        [Fact]
+        public async Task GetByIdAndGetStops_HidesDraftFromNonEditorButShowsPublished()
+        {
+            using var db = new TestSqliteDb();
+            int draftId, publishedId;
+
+            using (var ctx = db.CreateContext())
+            {
+                var repo = new ItineraryRepository(ctx);
+                draftId = (await repo.AddAsync(new Itinerary
+                {
+                    Title = "Secret Draft",
+                    Status = ItineraryStatus.DRAFT,
+                    Stops = { TestSqliteDb.MakeStop("Hidden Stop") }
+                })).Id;
+                publishedId = (await repo.AddAsync(new Itinerary
+                {
+                    Title = "Public Route",
+                    Status = ItineraryStatus.PUBLISHED,
+                    Stops = { TestSqliteDb.MakeStop("Public Stop") }
+                })).Id;
+            }
+
+            var viewer = CreateController(db, AppRoles.Viewer);
+            Assert.IsType<NotFoundObjectResult>((await viewer.GetById(draftId, CancellationToken.None)).Result);
+            Assert.IsType<NotFoundObjectResult>((await viewer.GetStops(draftId, CancellationToken.None)).Result);
+
+            var pubGet = Assert.IsType<OkObjectResult>((await viewer.GetById(publishedId, CancellationToken.None)).Result);
+            Assert.Equal("Public Route", Assert.IsType<ItineraryDTO>(pubGet.Value).Title);
+            var pubStops = Assert.IsType<OkObjectResult>((await viewer.GetStops(publishedId, CancellationToken.None)).Result);
+            Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<StopDTO>>(pubStops.Value));
+
+            var editor = CreateController(db, AppRoles.Editor);
+            Assert.IsType<OkObjectResult>((await editor.GetById(draftId, CancellationToken.None)).Result);
+            Assert.IsType<OkObjectResult>((await editor.GetStops(draftId, CancellationToken.None)).Result);
+        }
     }
 }

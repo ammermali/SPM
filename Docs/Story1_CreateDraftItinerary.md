@@ -61,7 +61,7 @@ sequenceDiagram
 | **Repository** | `Repositories/IItineraryRepository.cs`, `ItineraryRepository.cs` | EF Core data access for `Itinerary` aggregates, including ordered many-to-many `Stops` |
 | **Persistence** | `Data/ItineraryDbContext.cs`, `Data/Configurations/`, `Data/Migrations/`, `Data/Scripts/InitialCreate.sql` | SQLite EF Core context, fluent table/constraint mapping, automatic UTC timestamps, migrations (applied at startup) |
 | **Entities** | `Entities/Itinerary.cs`, `Stop.cs`, `Location.cs`, `ItineraryStatus.cs`, `ItineraryStop.cs` | Domain entities and DataAnnotation constraints |
-| **Tests** | `../InteractiveItinerary.Tests/` | 27 xUnit tests using in-memory SQLite with migrations applied (`TestSqliteDb.cs`) |
+| **Tests** | `../InteractiveItinerary.Tests/` + `.github/workflows/dotnet-tests.yml` | 59 xUnit tests using in-memory SQLite (`TestSqliteDb.cs`), run automatically on push/PR via GitHub Actions |
 
 ---
 
@@ -104,7 +104,7 @@ Creates a new itinerary in `DRAFT` status. Stops are not included at creation ti
 ---
 
 ### `GET /api/itineraries/{id}`
-Retrieves a saved itinerary (including drafts) by its system-assigned `id`.
+Retrieves a saved itinerary by its system-assigned `id`. `DRAFT` itineraries are only visible when `X-User-Role: Editor` is provided; non-`Editor` callers receive `404 Not Found`.
 
 - **Responses:**
   - `200 OK`: `ItineraryDTO` JSON body.

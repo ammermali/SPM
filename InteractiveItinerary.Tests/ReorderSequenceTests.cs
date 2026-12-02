@@ -1,4 +1,4 @@
-﻿using InteractiveItinerary.DTO;
+using InteractiveItinerary.DTO;
 using InteractiveItinerary.Entities;
 using InteractiveItinerary.Repositories;
 using InteractiveItinerary.Services;
@@ -23,7 +23,7 @@ namespace InteractiveItinerary.Tests
                 sharedStopId = shared.Id;
                 secondStopId = s2.Id;
 
-                var svc = new ItineraryService(new ItineraryRepository(ctx), ctx);
+                var svc = new ItineraryService(new ItineraryRepository(ctx));
                 firstItineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Route A" })).Id;
                 secondItineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Route B" })).Id;
 
@@ -33,7 +33,7 @@ namespace InteractiveItinerary.Tests
 
             using (var ctx = db.CreateContext())
             {
-                var svc = new ItineraryService(new ItineraryRepository(ctx), ctx);
+                var svc = new ItineraryService(new ItineraryRepository(ctx));
                 var updatedSecond = await svc.AddStopAsync(secondItineraryId, sharedStopId);
 
                 Assert.Equal(new[] { secondStopId, sharedStopId }, updatedSecond.Stops);
@@ -68,7 +68,7 @@ namespace InteractiveItinerary.Tests
                 await ctx.SaveChangesAsync();
                 (s1Id, s2Id, s3Id) = (s1.Id, s2.Id, s3.Id);
 
-                var svc = new ItineraryService(new ItineraryRepository(ctx), ctx);
+                var svc = new ItineraryService(new ItineraryRepository(ctx));
                 itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Compact Test" })).Id;
                 await svc.AddStopAsync(itineraryId, s1Id);
                 await svc.AddStopAsync(itineraryId, s2Id);
@@ -77,7 +77,7 @@ namespace InteractiveItinerary.Tests
 
             using (var ctx = db.CreateContext())
             {
-                var svc = new ItineraryService(new ItineraryRepository(ctx), ctx);
+                var svc = new ItineraryService(new ItineraryRepository(ctx));
                 await svc.RemoveStopAsync(itineraryId, s2Id);
             }
 
@@ -109,7 +109,7 @@ namespace InteractiveItinerary.Tests
                 await ctx.SaveChangesAsync();
                 (s1Id, s2Id, unlinkedStopId) = (s1.Id, s2.Id, unlinked.Id);
 
-                var svc = new ItineraryService(new ItineraryRepository(ctx), ctx);
+                var svc = new ItineraryService(new ItineraryRepository(ctx));
                 itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Validation Test" })).Id;
                 await svc.AddStopAsync(itineraryId, s1Id);
                 await svc.AddStopAsync(itineraryId, s2Id);
@@ -117,7 +117,7 @@ namespace InteractiveItinerary.Tests
 
             using (var ctx = db.CreateContext())
             {
-                var svc = new ItineraryService(new ItineraryRepository(ctx), ctx);
+                var svc = new ItineraryService(new ItineraryRepository(ctx));
 
                 // ID duplicato
                 await Assert.ThrowsAnyAsync<Exception>(() =>

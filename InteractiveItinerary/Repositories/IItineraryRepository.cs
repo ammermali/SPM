@@ -47,5 +47,8 @@ namespace InteractiveItinerary.Repositories
 
         /// <summary>Defines the repository contract to unlink a specific stop from an itinerary and shift subsequent stop positions down by one. </summary>
         Task<bool> RemoveStopAssociationAsync(int itineraryId, int stopId, CancellationToken cancellationToken = default);
+
+        /// <summary>Executes <paramref name="action"/> inside a database transaction when supported by the provider.</summary>
+        Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
     }
 }

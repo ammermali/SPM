@@ -1,5 +1,6 @@
 using InteractiveItinerary.DTO;
 using InteractiveItinerary.Entities;
+using InteractiveItinerary.Exceptions;
 using InteractiveItinerary.Repositories;
 using InteractiveItinerary.Services;
 using Microsoft.EntityFrameworkCore;
@@ -151,7 +152,7 @@ namespace InteractiveItinerary.Tests
             using (var ctx = db.CreateContext())
             {
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                await Assert.ThrowsAsync<InvalidOperationException>(() => svc.AddStopAsync(publishedId, stopId));
+                await Assert.ThrowsAsync<ItineraryStateConflictException>(() => svc.AddStopAsync(publishedId, stopId));
                 Assert.Empty(ctx.ItineraryStops);
             }
         }
