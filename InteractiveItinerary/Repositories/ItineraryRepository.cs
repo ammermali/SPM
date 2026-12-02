@@ -218,9 +218,9 @@ namespace InteractiveItinerary.Repositories
         /// decrementing the Position of all subsequent stops in that itinerary by one to compact the sequence
         /// and returning true if removed or false if not found.</summary>
         public async Task<bool> RemoveStopAssociationAsync(
-            int itineraryId,
-            int stopId,
-            CancellationToken cancellationToken = default)
+    int itineraryId,
+    int stopId,
+    CancellationToken cancellationToken = default)
         {
             var association = await _context.ItineraryStops
                 .FirstOrDefaultAsync(j => j.ItineraryId == itineraryId && j.StopId == stopId, cancellationToken);
@@ -228,16 +228,20 @@ namespace InteractiveItinerary.Repositories
             if (association is null)
                 return false;
 
-            var removedPosition = association.Position;
             _context.ItineraryStops.Remove(association);
 
-            var subsequentAssociations = await _context.ItineraryStops
-                .Where(j => j.ItineraryId == itineraryId && j.Position > removedPosition)
+            var trackedItinerary = _context.ChangeTracker.Entries<Itinerary>()
+                .FirstOrDefault(e => e.Entity.Id == itineraryId)?.Entity;
+            trackedItinerary?.Stops.RemoveAll(s => s.Id == stopId);
+
+            var remainingAssociations = await _context.ItineraryStops
+                .Where(j => j.ItineraryId == itineraryId && j.StopId != stopId)
+                .OrderBy(j => j.Position)
                 .ToListAsync(cancellationToken);
 
-            foreach (var item in subsequentAssociations)
+            for (var i = 0; i < remainingAssociations.Count; i++)
             {
-                item.Position -= 1;
+                remainingAssociations[i].Position = i;
             }
 
             await _context.SaveChangesAsync(cancellationToken);
