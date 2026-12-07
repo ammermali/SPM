@@ -92,5 +92,35 @@ namespace InteractiveItinerary.Tests
             var badReq = await Client.SendAsync(Request(HttpMethod.Patch, $"/api/itineraries/{draft.Id}/publish", AppRoles.Editor));
             Assert.Equal(HttpStatusCode.BadRequest, badReq.StatusCode);
         }
+
+        [Fact]
+        public async Task GetPublished_AllowsAnonymous_FiltersAndPaginates_AndRejectsInvalidPaging()
+        {
+            // Create 2 drafts, publish 1
+            var d1 = (await (await Client.SendAsync(Request(HttpMethod.Post, "/api/itineraries/create", AppRoles.Editor,
+                new CreateItineraryDTO { Title = "Pub Rome", Theme = "History", Description = "Walk", GeographicArea = "Rome" })))
+                .Content.ReadFromJsonAsync<ItineraryDTO>())!;
+            await Client.SendAsync(Request(HttpMethod.Post, $"/api/itineraries/{d1.Id}/stops", AppRoles.Editor,
+                new StopRequestDTO { Name = "S1", Description = "d", Latitude = 41.91, Longitude = 12.51, Address = "A1" }));
+            await Client.SendAsync(Request(HttpMethod.Post, $"/api/itineraries/{d1.Id}/stops", AppRoles.Editor,
+                new StopRequestDTO { Name = "S2", Description = "d", Latitude = 41.92, Longitude = 12.52, Address = "A2" }));
+            await Client.SendAsync(Request(HttpMethod.Patch, $"/api/itineraries/{d1.Id}/publish", AppRoles.Editor));
+
+            await Client.SendAsync(Request(HttpMethod.Post, "/api/itineraries/create", AppRoles.Editor,
+                new CreateItineraryDTO { Title = "Still Draft", Theme = "History", Description = "Walk", GeographicArea = "Rome" }));
+
+            // Unauthenticated GET /api/itineraries/published -> 200 OK, only published returned
+            var resp = await Client.SendAsync(Request(HttpMethod.Get, "/api/itineraries/published?theme=history&geographicArea=Rome&page=1&pageSize=10"));
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            var list = await resp.Content.ReadFromJsonAsync<List<ItineraryDTO>>();
+            Assert.NotNull(list);
+            Assert.Single(list);
+            Assert.Equal("Pub Rome", list[0].Title);
+            Assert.Single(list[0].Segments);
+
+            // Invalid page -> 400 Bad Request
+            var badPage = await Client.SendAsync(Request(HttpMethod.Get, "/api/itineraries/published?page=0"));
+            Assert.Equal(HttpStatusCode.BadRequest, badPage.StatusCode);
+        }
     }
 }

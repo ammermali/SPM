@@ -16,6 +16,7 @@ namespace InteractiveItinerary.Data.Configurations
             builder.ToTable("Itineraries", table =>
             {
                 table.HasCheckConstraint("CK_Itineraries_Status", "\"Status\" IN ('DRAFT', 'PUBLISHED')");
+                table.HasCheckConstraint("CK_Itineraries_ParticipationStatus", "\"ParticipationStatus\" IN ('CLOSED', 'OPEN')");
                 table.HasCheckConstraint("CK_Itineraries_UpdatedAt", "\"UpdatedAt\" >= \"CreatedAt\"");
                 table.HasCheckConstraint("CK_Itineraries_PublishedAt", "\"Status\" <> 'PUBLISHED' OR \"PublishedAt\" IS NOT NULL");
             });
@@ -33,6 +34,11 @@ namespace InteractiveItinerary.Data.Configurations
                 .HasMaxLength(20)
                 .IsRequired();
 
+            builder.Property(i => i.ParticipationStatus)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
             // SQLite has no DateTime type (stored as TEXT) and loses DateTimeKind:
             // timestamps are always written in UTC, so mark them as UTC when read back.
             builder.Property(i => i.CreatedAt).IsRequired().HasConversion(UtcConverter);
@@ -42,6 +48,7 @@ namespace InteractiveItinerary.Data.Configurations
                 v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : (DateTime?)null);
 
             builder.HasIndex(i => i.Status);
+            builder.HasIndex(i => i.ParticipationStatus);
             builder.HasIndex(i => i.EditorId);
 
             builder.HasOne(i => i.Editor)

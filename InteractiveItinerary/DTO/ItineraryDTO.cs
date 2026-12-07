@@ -24,6 +24,8 @@ namespace InteractiveItinerary.DTO
 
         public ItineraryStatus Status { get; set; } = ItineraryStatus.DRAFT;
 
+        public ParticipationStatus ParticipationStatus { get; set; } = ParticipationStatus.CLOSED;
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }
@@ -50,6 +52,7 @@ namespace InteractiveItinerary.DTO
                 .Select(s => new SegmentDTO(s))
                 .ToList();
             Status = itinerary.Status;
+            ParticipationStatus = itinerary.ParticipationStatus;
             CreatedAt = itinerary.CreatedAt;
             UpdatedAt = itinerary.UpdatedAt;
             PublishedAt = itinerary.PublishedAt;

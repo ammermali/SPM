@@ -50,6 +50,7 @@ namespace InteractiveItinerary.Tests
 
                 draftId = created.Id;
                 Assert.Equal(ItineraryStatus.DRAFT, created.Status);
+                Assert.Equal(ParticipationStatus.CLOSED, created.ParticipationStatus);
             }
 
             using (var ctx = db.CreateContext())
@@ -130,6 +131,77 @@ namespace InteractiveItinerary.Tests
                 Assert.Equal("Centro Storico", reopened.GeographicArea);
                 Assert.Equal(ItineraryStatus.DRAFT, reopened.Status);
                 Assert.Empty(reopened.Stops);
+            }
+        }
+
+        [Fact]
+        public async Task GetPublishedAsync_FiltersByThemeAndArea_ExcludesDrafts_AndPaginates()
+        {
+            using var db = new TestSqliteDb();
+
+            using (var ctx = db.CreateContext())
+            {
+                var repo = new ItineraryRepository(ctx);
+                await repo.AddAsync(new Itinerary
+                {
+                    Title = "Draft Architecture",
+                    Theme = "Architecture",
+                    GeographicArea = "Rome",
+                    Status = ItineraryStatus.DRAFT
+                });
+                await repo.AddAsync(new Itinerary
+                {
+                    Title = "Rome Architecture 1",
+                    Theme = "Architecture",
+                    GeographicArea = "Rome",
+                    Status = ItineraryStatus.PUBLISHED,
+                    Stops = { TestSqliteDb.MakeStop("S1", 41.91, 12.51), TestSqliteDb.MakeStop("S2", 41.92, 12.52) }
+                });
+                await repo.AddAsync(new Itinerary
+                {
+                    Title = "Rome Architecture 2",
+                    Theme = "Architecture",
+                    GeographicArea = "Rome",
+                    Status = ItineraryStatus.PUBLISHED
+                });
+                await repo.AddAsync(new Itinerary
+                {
+                    Title = "Rome Food",
+                    Theme = "Food",
+                    GeographicArea = "Rome",
+                    Status = ItineraryStatus.PUBLISHED
+                });
+                await repo.AddAsync(new Itinerary
+                {
+                    Title = "Florence Architecture",
+                    Theme = "Architecture",
+                    GeographicArea = "Florence",
+                    Status = ItineraryStatus.PUBLISHED
+                });
+            }
+
+            using (var ctx = db.CreateContext())
+            {
+                var svc = new ItineraryService(new ItineraryRepository(ctx));
+
+                var allPublished = await svc.GetPublishedAsync();
+                Assert.Equal(4, allPublished.Count);
+                Assert.DoesNotContain(allPublished, i => i.Status == ItineraryStatus.DRAFT);
+
+                // Case-insensitive theme + area filter
+                var romeArch = await svc.GetPublishedAsync(theme: "  architecture ", geographicArea: "ROME");
+                Assert.Equal(new[] { "Rome Architecture 1", "Rome Architecture 2" }, romeArch.Select(i => i.Title));
+                Assert.Equal(2, romeArch[0].Stops.Count);
+
+                // Pagination
+                var page1 = await svc.GetPublishedAsync(page: 1, pageSize: 2);
+                var page2 = await svc.GetPublishedAsync(page: 2, pageSize: 2);
+                Assert.Equal(2, page1.Count);
+                Assert.Equal(2, page2.Count);
+                Assert.Empty(page1.Select(i => i.Id).Intersect(page2.Select(i => i.Id)));
+
+                await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => svc.GetPublishedAsync(page: 0));
+                await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => svc.GetPublishedAsync(pageSize: 101));
             }
         }
     }

@@ -19,6 +19,25 @@ namespace InteractiveItinerary.Controllers
             _itineraryService = itineraryService;
         }
 
+        [HttpGet("published")]
+        [AllowAnonymous]
+        [ProducesResponseType(typeof(IReadOnlyList<ItineraryDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+        public async Task<ActionResult<IReadOnlyList<ItineraryDTO>>> GetPublished(
+            [FromQuery] string? theme = null,
+            [FromQuery] string? geographicArea = null,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20,
+            CancellationToken cancellationToken = default)
+        {
+            return await ExecuteServiceCallAsync(async () =>
+            {
+                var published = await _itineraryService.GetPublishedAsync(
+                    theme, geographicArea, page, pageSize, cancellationToken);
+                return Ok(published);
+            });
+        }
+
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(ItineraryDTO), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]

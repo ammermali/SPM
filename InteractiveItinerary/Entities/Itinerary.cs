@@ -23,6 +23,10 @@ namespace InteractiveItinerary.Entities
         [EnumDataType(typeof(ItineraryStatus), ErrorMessage = "Status must be DRAFT or PUBLISHED.")]
         public ItineraryStatus Status { get; set; } = ItineraryStatus.DRAFT;
 
+        [Required(ErrorMessage = "Participation status is required.")]
+        [EnumDataType(typeof(ParticipationStatus), ErrorMessage = "Participation status must be CLOSED or OPEN.")]
+        public ParticipationStatus ParticipationStatus { get; set; } = ParticipationStatus.CLOSED;
+
         /// <summary>Set automatically (UTC) when the itinerary is first saved.</summary>
         [Required]
         public DateTime CreatedAt { get; set; }

@@ -12,6 +12,13 @@ namespace InteractiveItinerary.Services
 
         Task<ItineraryDTO?> GetByIdAsync(int id, bool includeDrafts = true, int editorId = 1, CancellationToken cancellationToken = default);
 
+        Task<IReadOnlyList<ItineraryDTO>> GetPublishedAsync(
+            string? theme = null,
+            string? geographicArea = null,
+            int page = 1,
+            int pageSize = 20,
+            CancellationToken cancellationToken = default);
+
         Task<ItineraryDTO> AddStopAsync(int itineraryId, int stopId, int editorId = 1, CancellationToken cancellationToken = default);
 
         Task<StopDTO> AddStopAsync(int itineraryId, StopRequestDTO dto, int editorId = 1, CancellationToken cancellationToken = default);

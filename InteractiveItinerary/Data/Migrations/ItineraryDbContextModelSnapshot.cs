@@ -61,6 +61,11 @@ namespace InteractiveItinerary.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ParticipationStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("TEXT");
 
@@ -84,10 +89,14 @@ namespace InteractiveItinerary.Data.Migrations
 
                     b.HasIndex("EditorId");
 
+                    b.HasIndex("ParticipationStatus");
+
                     b.HasIndex("Status");
 
                     b.ToTable("Itineraries", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Itineraries_ParticipationStatus", "\"ParticipationStatus\" IN ('CLOSED', 'OPEN')");
+
                             t.HasCheckConstraint("CK_Itineraries_PublishedAt", "\"Status\" <> 'PUBLISHED' OR \"PublishedAt\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_Itineraries_Status", "\"Status\" IN ('DRAFT', 'PUBLISHED')");

@@ -17,6 +17,17 @@ namespace InteractiveItinerary.Repositories
         Task<IReadOnlyList<Itinerary>> GetByStatusAsync(ItineraryStatus status, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Returns a paginated list of PUBLISHED itineraries, optionally filtered by <paramref name="theme"/>
+        /// and/or <paramref name="geographicArea"/> (read-only, ordered by Id, with ordered stops and segments).
+        /// </summary>
+        Task<IReadOnlyList<Itinerary>> GetPublishedAsync(
+            string? theme = null,
+            string? geographicArea = null,
+            int page = 1,
+            int pageSize = 20,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Persists a new itinerary. Stops with <c>Id == 0</c> are created; stops with an existing
         /// <c>Id</c> are linked (shared) without being duplicated. Returns the entity with its generated Id.
         /// </summary>

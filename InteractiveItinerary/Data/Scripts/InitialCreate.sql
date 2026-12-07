@@ -176,3 +176,86 @@ VALUES ('20261202161434_AddItineraryPublishedAt', '8.0.11');
 
 COMMIT;
 
+BEGIN TRANSACTION;
+
+ALTER TABLE "Itineraries" ADD "EditorId" INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE "Editors" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Editors" PRIMARY KEY AUTOINCREMENT,
+    "Name" TEXT NOT NULL
+);
+
+CREATE TABLE "Segments" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Segments" PRIMARY KEY AUTOINCREMENT,
+    "ItineraryId" INTEGER NOT NULL,
+    "SequenceIndex" INTEGER NOT NULL,
+    "FromStopId" INTEGER NOT NULL,
+    "ToStopId" INTEGER NOT NULL,
+    "DistanceMeters" REAL NOT NULL,
+    "DurationSeconds" REAL NOT NULL,
+    "Polyline" TEXT NOT NULL,
+    "IsEstimatedFallback" INTEGER NOT NULL,
+    CONSTRAINT "FK_Segments_Itineraries_ItineraryId" FOREIGN KEY ("ItineraryId") REFERENCES "Itineraries" ("Id") ON DELETE CASCADE,
+    CONSTRAINT "FK_Segments_Stops_FromStopId" FOREIGN KEY ("FromStopId") REFERENCES "Stops" ("Id") ON DELETE RESTRICT,
+    CONSTRAINT "FK_Segments_Stops_ToStopId" FOREIGN KEY ("ToStopId") REFERENCES "Stops" ("Id") ON DELETE RESTRICT
+);
+
+INSERT INTO "Editors" ("Id", "Name")
+VALUES (1, 'Default Editor');
+SELECT changes();
+
+
+CREATE INDEX "IX_Itineraries_EditorId" ON "Itineraries" ("EditorId");
+
+CREATE INDEX "IX_Segments_FromStopId" ON "Segments" ("FromStopId");
+
+CREATE INDEX "IX_Segments_ItineraryId_SequenceIndex" ON "Segments" ("ItineraryId", "SequenceIndex");
+
+CREATE INDEX "IX_Segments_ToStopId" ON "Segments" ("ToStopId");
+
+CREATE TABLE "ef_temp_Itineraries" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Itineraries" PRIMARY KEY AUTOINCREMENT,
+    "CreatedAt" TEXT NOT NULL,
+    "Description" TEXT NULL,
+    "EditorId" INTEGER NOT NULL,
+    "GeographicArea" TEXT NULL,
+    "PublishedAt" TEXT NULL,
+    "Status" TEXT NOT NULL,
+    "Theme" TEXT NULL,
+    "Title" TEXT NULL,
+    "UpdatedAt" TEXT NOT NULL,
+    CONSTRAINT "CK_Itineraries_PublishedAt" CHECK ("Status" <> 'PUBLISHED' OR "PublishedAt" IS NOT NULL),
+    CONSTRAINT "CK_Itineraries_Status" CHECK ("Status" IN ('DRAFT', 'PUBLISHED')),
+    CONSTRAINT "CK_Itineraries_UpdatedAt" CHECK ("UpdatedAt" >= "CreatedAt"),
+    CONSTRAINT "FK_Itineraries_Editors_EditorId" FOREIGN KEY ("EditorId") REFERENCES "Editors" ("Id") ON DELETE RESTRICT
+);
+
+INSERT INTO "ef_temp_Itineraries" ("Id", "CreatedAt", "Description", "EditorId", "GeographicArea", "PublishedAt", "Status", "Theme", "Title", "UpdatedAt")
+SELECT "Id", "CreatedAt", "Description", "EditorId", "GeographicArea", "PublishedAt", "Status", "Theme", "Title", "UpdatedAt"
+FROM "Itineraries";
+
+COMMIT;
+
+PRAGMA foreign_keys = 0;
+
+BEGIN TRANSACTION;
+
+DROP TABLE "Itineraries";
+
+ALTER TABLE "ef_temp_Itineraries" RENAME TO "Itineraries";
+
+COMMIT;
+
+PRAGMA foreign_keys = 1;
+
+BEGIN TRANSACTION;
+
+CREATE INDEX "IX_Itineraries_EditorId" ON "Itineraries" ("EditorId");
+
+CREATE INDEX "IX_Itineraries_Status" ON "Itineraries" ("Status");
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261207153618_AddEditorAndSegments', '8.0.11');
+
+COMMIT;
+

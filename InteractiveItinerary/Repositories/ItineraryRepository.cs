@@ -32,6 +32,47 @@ namespace InteractiveItinerary.Repositories
         public Task<IReadOnlyList<Itinerary>> GetByStatusAsync(ItineraryStatus status, CancellationToken cancellationToken = default)
             => QueryReadOnlyAsync(_context.Itineraries.Where(i => i.Status == status), cancellationToken);
 
+        public async Task<IReadOnlyList<Itinerary>> GetPublishedAsync(
+            string? theme = null,
+            string? geographicArea = null,
+            int page = 1,
+            int pageSize = 20,
+            CancellationToken cancellationToken = default)
+        {
+            if (page < 1)
+                throw new ArgumentOutOfRangeException(nameof(page), "Page must be at least 1.");
+
+            if (pageSize < 1 || pageSize > 100)
+                throw new ArgumentOutOfRangeException(nameof(pageSize), "Page size must be between 1 and 100.");
+
+            var query = _context.Itineraries
+                .AsNoTracking()
+                .Where(i => i.Status == ItineraryStatus.PUBLISHED);
+
+            if (!string.IsNullOrWhiteSpace(theme))
+            {
+                var normalizedTheme = theme.Trim().ToLower();
+                query = query.Where(i => i.Theme != null && i.Theme.ToLower() == normalizedTheme);
+            }
+
+            if (!string.IsNullOrWhiteSpace(geographicArea))
+            {
+                var normalizedArea = geographicArea.Trim().ToLower();
+                query = query.Where(i => i.GeographicArea != null && i.GeographicArea.ToLower() == normalizedArea);
+            }
+
+            var itineraries = await query
+                .Include(i => i.Stops)
+                .Include(i => i.Segments.OrderBy(s => s.SequenceIndex))
+                .OrderBy(i => i.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            await OrderStopsAsync(itineraries, cancellationToken);
+            return itineraries;
+        }
+
         public async Task<Itinerary> AddAsync(Itinerary itinerary, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(itinerary);
@@ -84,6 +125,7 @@ namespace InteractiveItinerary.Repositories
             existing.Description = itinerary.Description;
             existing.Theme = itinerary.Theme;
             existing.Status = itinerary.Status;
+            existing.ParticipationStatus = itinerary.ParticipationStatus;
             existing.PublishedAt = itinerary.PublishedAt;
             existing.GeographicArea = itinerary.GeographicArea;
             // CreatedAt / UpdatedAt are managed by ItineraryDbContext.

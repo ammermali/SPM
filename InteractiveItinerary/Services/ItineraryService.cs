@@ -51,6 +51,19 @@ namespace InteractiveItinerary.Services
             return itinerary is null ? null : new ItineraryDTO(itinerary);
         }
 
+        public async Task<IReadOnlyList<ItineraryDTO>> GetPublishedAsync(
+            string? theme = null,
+            string? geographicArea = null,
+            int page = 1,
+            int pageSize = 20,
+            CancellationToken cancellationToken = default)
+        {
+            var itineraries = await _itineraryRepository.GetPublishedAsync(
+                theme, geographicArea, page, pageSize, cancellationToken);
+
+            return itineraries.Select(i => new ItineraryDTO(i)).ToList();
+        }
+
         public async Task<ItineraryDTO> AddStopAsync(
             int itineraryId,
             int stopId,

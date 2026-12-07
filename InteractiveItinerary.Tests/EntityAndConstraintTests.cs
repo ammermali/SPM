@@ -120,6 +120,24 @@ namespace InteractiveItinerary.Tests
                 Title = "Invalid Status",
                 Status = (ItineraryStatus)99
             });
+
+            await AssertDbRejected(db, new Itinerary
+            {
+                Title = "Invalid ParticipationStatus",
+                ParticipationStatus = (ParticipationStatus)99
+            });
+        }
+
+        [Fact]
+        public void Itinerary_InvalidParticipationStatus_FailsValidation()
+        {
+            var itinerary = new Itinerary
+            {
+                Title = "Bad Participation",
+                ParticipationStatus = (ParticipationStatus)99
+            };
+
+            Assert.NotEmpty(Validate(itinerary));
         }
 
         private static async Task AssertDbRejected(TestSqliteDb db, Itinerary invalid)
