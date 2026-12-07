@@ -24,8 +24,8 @@ namespace InteractiveItinerary.Tests
                 secondStopId = s2.Id;
 
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                firstItineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Route A" })).Id;
-                secondItineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Route B" })).Id;
+                firstItineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Route A"))).Id;
+                secondItineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Route B"))).Id;
 
                 await svc.AddStopAsync(firstItineraryId, sharedStopId);
                 await svc.AddStopAsync(secondItineraryId, secondStopId);
@@ -69,7 +69,7 @@ namespace InteractiveItinerary.Tests
                 (s1Id, s2Id, s3Id) = (s1.Id, s2.Id, s3.Id);
 
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Compact Test" })).Id;
+                itineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Compact Test"))).Id;
                 await svc.AddStopAsync(itineraryId, s1Id);
                 await svc.AddStopAsync(itineraryId, s2Id);
                 await svc.AddStopAsync(itineraryId, s3Id);
@@ -110,7 +110,7 @@ namespace InteractiveItinerary.Tests
                 (s1Id, s2Id, unlinkedStopId) = (s1.Id, s2.Id, unlinked.Id);
 
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Validation Test" })).Id;
+                itineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Validation Test"))).Id;
                 await svc.AddStopAsync(itineraryId, s1Id);
                 await svc.AddStopAsync(itineraryId, s2Id);
             }

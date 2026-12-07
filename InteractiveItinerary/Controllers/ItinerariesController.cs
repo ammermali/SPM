@@ -1,5 +1,5 @@
+using System.Security.Claims;
 using InteractiveItinerary.DTO;
-using InteractiveItinerary.Entities;
 using InteractiveItinerary.Exceptions;
 using InteractiveItinerary.Security;
 using InteractiveItinerary.Services;
@@ -24,11 +24,13 @@ namespace InteractiveItinerary.Controllers
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ItineraryDTO>> GetById(int id, CancellationToken cancellationToken)
         {
-            var itinerary = await _itineraryService.GetByIdAsync(id, cancellationToken);
-            if (!CanViewItinerary(itinerary))
-                return ItineraryNotFound(id);
+            var itinerary = await _itineraryService.GetByIdAsync(
+                id,
+                includeDrafts: User.IsInRole(AppRoles.Editor),
+                editorId: GetCurrentEditorId(),
+                cancellationToken: cancellationToken);
 
-            return Ok(itinerary);
+            return itinerary is null ? ItineraryNotFound(id) : Ok(itinerary);
         }
 
         [HttpPost("create")]
@@ -42,7 +44,7 @@ namespace InteractiveItinerary.Controllers
         {
             return await ExecuteEditorActionAsync(dto, "create an itinerary", async body =>
             {
-                var created = await _itineraryService.CreateDraftAsync(body, cancellationToken);
+                var created = await _itineraryService.CreateDraftAsync(body, GetCurrentEditorId(), cancellationToken);
                 return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
             });
         }
@@ -52,11 +54,13 @@ namespace InteractiveItinerary.Controllers
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<IReadOnlyList<StopDTO>>> GetStops(int id, CancellationToken cancellationToken)
         {
-            var stops = await _itineraryService.GetStopsAsync(id, User.IsInRole(AppRoles.Editor), cancellationToken);
-            if (stops is null)
-                return ItineraryNotFound(id);
+            var stops = await _itineraryService.GetStopsAsync(
+                id,
+                includeDrafts: User.IsInRole(AppRoles.Editor),
+                editorId: GetCurrentEditorId(),
+                cancellationToken: cancellationToken);
 
-            return Ok(stops);
+            return stops is null ? ItineraryNotFound(id) : Ok(stops);
         }
 
         [HttpGet("{id:int}/stops/{stopId:int}")]
@@ -64,7 +68,13 @@ namespace InteractiveItinerary.Controllers
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<StopDTO>> GetStopById(int id, int stopId, CancellationToken cancellationToken)
         {
-            var stop = await _itineraryService.GetStopByIdAsync(id, stopId, User.IsInRole(AppRoles.Editor), cancellationToken);
+            var stop = await _itineraryService.GetStopByIdAsync(
+                id,
+                stopId,
+                includeDrafts: User.IsInRole(AppRoles.Editor),
+                editorId: GetCurrentEditorId(),
+                cancellationToken: cancellationToken);
+
             if (stop is null)
             {
                 return NotFound(new ApiErrorResponse(
@@ -74,6 +84,20 @@ namespace InteractiveItinerary.Controllers
             }
 
             return Ok(stop);
+        }
+
+        [HttpGet("{id:int}/segments")]
+        [ProducesResponseType(typeof(IReadOnlyList<SegmentDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<IReadOnlyList<SegmentDTO>>> GetSegments(int id, CancellationToken cancellationToken)
+        {
+            var segments = await _itineraryService.GetSegmentsAsync(
+                id,
+                includeDrafts: User.IsInRole(AppRoles.Editor),
+                editorId: GetCurrentEditorId(),
+                cancellationToken: cancellationToken);
+
+            return segments is null ? ItineraryNotFound(id) : Ok(segments);
         }
 
         [HttpPost("{id:int}/stops")]
@@ -90,7 +114,7 @@ namespace InteractiveItinerary.Controllers
         {
             return await ExecuteEditorActionAsync(dto, "modify an itinerary's stops", async body =>
             {
-                var created = await _itineraryService.AddStopAsync(id, body, cancellationToken);
+                var created = await _itineraryService.AddStopAsync(id, body, GetCurrentEditorId(), cancellationToken);
                 return CreatedAtAction(nameof(GetStopById), new { id, stopId = created.Id }, created);
             });
         }
@@ -110,7 +134,7 @@ namespace InteractiveItinerary.Controllers
         {
             return await ExecuteEditorActionAsync(dto, "modify an itinerary's stops", async body =>
             {
-                var updated = await _itineraryService.UpdateStopAsync(id, stopId, body, cancellationToken);
+                var updated = await _itineraryService.UpdateStopAsync(id, stopId, body, GetCurrentEditorId(), cancellationToken);
                 return Ok(updated);
             });
         }
@@ -126,7 +150,7 @@ namespace InteractiveItinerary.Controllers
         {
             return await ExecuteEditorCallAsync("remove a stop from an itinerary", async () =>
             {
-                await _itineraryService.RemoveStopAsync(id, stopId, cancellationToken);
+                await _itineraryService.RemoveStopAsync(id, stopId, GetCurrentEditorId(), cancellationToken);
                 return NoContent();
             });
         }
@@ -145,7 +169,7 @@ namespace InteractiveItinerary.Controllers
         {
             return await ExecuteEditorActionAsync(dto, "reorder an itinerary's stops", async body =>
             {
-                var reordered = await _itineraryService.ReorderStopsAsync(id, body.StopIds, cancellationToken);
+                var reordered = await _itineraryService.ReorderStopsAsync(id, body.StopIds, GetCurrentEditorId(), cancellationToken);
                 return Ok(reordered);
             });
         }
@@ -161,13 +185,16 @@ namespace InteractiveItinerary.Controllers
         {
             return await ExecuteEditorCallAsync("publish an itinerary", async () =>
             {
-                var published = await _itineraryService.PublishAsync(id, cancellationToken);
+                var published = await _itineraryService.PublishAsync(id, GetCurrentEditorId(), cancellationToken);
                 return Ok(published);
             });
         }
 
-        private bool CanViewItinerary(ItineraryDTO? itinerary)
-            => itinerary is not null && (itinerary.Status == ItineraryStatus.PUBLISHED || User.IsInRole(AppRoles.Editor));
+        private int GetCurrentEditorId()
+        {
+            var raw = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            return int.TryParse(raw, out var id) && id > 0 ? id : 1;
+        }
 
         private ActionResult ItineraryNotFound(int id)
             => NotFound(new ApiErrorResponse(StatusCodes.Status404NotFound, "NotFound", $"Itinerary with id {id} was not found."));
@@ -218,6 +245,13 @@ namespace InteractiveItinerary.Controllers
             {
                 return await action();
             }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse(
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    ex.Message));
+            }
             catch (KeyNotFoundException ex)
             {
                 return NotFound(new ApiErrorResponse(StatusCodes.Status404NotFound, "NotFound", ex.Message));
@@ -225,6 +259,14 @@ namespace InteractiveItinerary.Controllers
             catch (ItineraryStateConflictException ex)
             {
                 return Conflict(new ApiErrorResponse(StatusCodes.Status409Conflict, "Conflict", ex.Message));
+            }
+            catch (PublishValidationException ex)
+            {
+                return BadRequest(new ApiErrorResponse(
+                    StatusCodes.Status400BadRequest,
+                    "ValidationError",
+                    ex.Message,
+                    new Dictionary<string, string[]> { ["publish"] = ex.Errors.ToArray() }));
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {

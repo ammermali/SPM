@@ -18,6 +18,29 @@ namespace InteractiveItinerary.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.11");
 
+            modelBuilder.Entity("InteractiveItinerary.Entities.Editor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Editors", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Default Editor"
+                        });
+                });
+
             modelBuilder.Entity("InteractiveItinerary.Entities.Itinerary", b =>
                 {
                     b.Property<int>("Id")
@@ -30,6 +53,9 @@ namespace InteractiveItinerary.Data.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("EditorId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("GeographicArea")
                         .HasMaxLength(200)
@@ -55,6 +81,8 @@ namespace InteractiveItinerary.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EditorId");
 
                     b.HasIndex("Status");
 
@@ -89,6 +117,49 @@ namespace InteractiveItinerary.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_ItineraryStops_Position", "\"Position\" >= 0");
                         });
+                });
+
+            modelBuilder.Entity("InteractiveItinerary.Entities.Segment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("DistanceMeters")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("DurationSeconds")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("FromStopId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsEstimatedFallback")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ItineraryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Polyline")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SequenceIndex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ToStopId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromStopId");
+
+                    b.HasIndex("ToStopId");
+
+                    b.HasIndex("ItineraryId", "SequenceIndex");
+
+                    b.ToTable("Segments", (string)null);
                 });
 
             modelBuilder.Entity("InteractiveItinerary.Entities.Stop", b =>
@@ -138,6 +209,17 @@ namespace InteractiveItinerary.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("InteractiveItinerary.Entities.Itinerary", b =>
+                {
+                    b.HasOne("InteractiveItinerary.Entities.Editor", "Editor")
+                        .WithMany("Itineraries")
+                        .HasForeignKey("EditorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Editor");
+                });
+
             modelBuilder.Entity("InteractiveItinerary.Entities.ItineraryStop", b =>
                 {
                     b.HasOne("InteractiveItinerary.Entities.Itinerary", null)
@@ -151,6 +233,37 @@ namespace InteractiveItinerary.Data.Migrations
                         .HasForeignKey("StopId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("InteractiveItinerary.Entities.Segment", b =>
+                {
+                    b.HasOne("InteractiveItinerary.Entities.Stop", null)
+                        .WithMany()
+                        .HasForeignKey("FromStopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InteractiveItinerary.Entities.Itinerary", null)
+                        .WithMany("Segments")
+                        .HasForeignKey("ItineraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("InteractiveItinerary.Entities.Stop", null)
+                        .WithMany()
+                        .HasForeignKey("ToStopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("InteractiveItinerary.Entities.Editor", b =>
+                {
+                    b.Navigation("Itineraries");
+                });
+
+            modelBuilder.Entity("InteractiveItinerary.Entities.Itinerary", b =>
+                {
+                    b.Navigation("Segments");
                 });
 #pragma warning restore 612, 618
         }

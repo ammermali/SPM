@@ -69,7 +69,7 @@ namespace InteractiveItinerary.Tests
             using var db = new TestSqliteDb();
             var controller = CreateController(db, AppRoles.Viewer);
 
-            var input = new CreateItineraryDTO { Title = "Blocked Draft" };
+            var input = TestSqliteDb.MakeCreateDto("Blocked Draft");
             var actionResult = await controller.Create(input, CancellationToken.None);
 
             var objectResult = Assert.IsType<ObjectResult>(actionResult.Result);
@@ -105,7 +105,7 @@ namespace InteractiveItinerary.Tests
             using var db = new TestSqliteDb();
             var controller = CreateController(db, AppRoles.Editor);
 
-            var createResult = await controller.Create(new CreateItineraryDTO { Title = "Saved" }, CancellationToken.None);
+            var createResult = await controller.Create(TestSqliteDb.MakeCreateDto("Saved"), CancellationToken.None);
             var created = Assert.IsType<ItineraryDTO>(Assert.IsType<CreatedAtActionResult>(createResult.Result).Value);
 
             var okResult = await controller.GetById(created.Id, CancellationToken.None);
@@ -151,7 +151,7 @@ namespace InteractiveItinerary.Tests
             using var db = new TestSqliteDb();
             var editor = CreateController(db, AppRoles.Editor);
             var created = Assert.IsType<ItineraryDTO>(
-                Assert.IsType<CreatedAtActionResult>((await editor.Create(new CreateItineraryDTO { Title = "Draft" }, CancellationToken.None)).Result).Value);
+                Assert.IsType<CreatedAtActionResult>((await editor.Create(TestSqliteDb.MakeCreateDto("Draft"), CancellationToken.None)).Result).Value);
 
             var stopResult = await editor.AddStop(created.Id, new StopRequestDTO
             {
@@ -186,7 +186,7 @@ namespace InteractiveItinerary.Tests
             using var db = new TestSqliteDb();
             var editor = CreateController(db, AppRoles.Editor);
             var created = Assert.IsType<ItineraryDTO>(
-                Assert.IsType<CreatedAtActionResult>((await editor.Create(new CreateItineraryDTO { Title = "Draft" }, CancellationToken.None)).Result).Value);
+                Assert.IsType<CreatedAtActionResult>((await editor.Create(TestSqliteDb.MakeCreateDto("Draft"), CancellationToken.None)).Result).Value);
 
             var bad = new StopRequestDTO { Name = "Bad", Description = "d", Latitude = 91, Longitude = 0, Address = "Addr" };
             var badResult = Assert.IsType<BadRequestObjectResult>((await editor.AddStop(created.Id, bad, CancellationToken.None)).Result);
@@ -375,6 +375,7 @@ namespace InteractiveItinerary.Tests
                 {
                     Title = "Rome Walk",
                     Theme = "History",
+                    Description = "Historic walk",
                     Status = ItineraryStatus.DRAFT,
                     Stops = { TestSqliteDb.MakeStop("First", 41.91, 12.51), TestSqliteDb.MakeStop("Second", 41.92, 12.52) }
                 });
@@ -460,7 +461,7 @@ namespace InteractiveItinerary.Tests
 
             var created = Assert.IsType<ItineraryDTO>(
                 Assert.IsType<CreatedAtActionResult>(
-                    (await editor.Create(new CreateItineraryDTO { Title = "Rome", Theme = "Art" }, CancellationToken.None)).Result).Value);
+                    (await editor.Create(new CreateItineraryDTO { Title = "Rome", Theme = "Art", Description = "Desc", GeographicArea = "Italy" }, CancellationToken.None)).Result).Value);
 
             var s1 = Assert.IsType<StopDTO>(Assert.IsType<CreatedAtActionResult>(
                 (await editor.AddStop(created.Id, new StopRequestDTO { Name = "S1", Description = "d", Latitude = 41.91, Longitude = 12.51, Address = "A1" }, CancellationToken.None)).Result).Value);
@@ -481,6 +482,39 @@ namespace InteractiveItinerary.Tests
             var stopsOk = Assert.IsType<OkObjectResult>((await viewer.GetStops(created.Id, CancellationToken.None)).Result);
             var stops = Assert.IsAssignableFrom<IReadOnlyList<StopDTO>>(stopsOk.Value);
             Assert.Equal(new[] { "S3", "S1", "S2" }, stops.Select(s => s.Name));
+        }
+
+        [Fact]
+        public async Task Create_EmptyOrIncompleteDto_Returns400AndDoesNotSave_US01()
+        {
+            using var db = new TestSqliteDb();
+            var editor = CreateController(db, AppRoles.Editor);
+
+            var badResult = Assert.IsType<BadRequestObjectResult>(
+                (await editor.Create(new CreateItineraryDTO { Title = "Only Title" }, CancellationToken.None)).Result);
+            Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsType<ApiErrorResponse>(badResult.Value).Status);
+
+            using var ctx = db.CreateContext();
+            Assert.Empty(ctx.Itineraries);
+        }
+
+        [Fact]
+        public async Task Publish_MultipleShortcomings_ReturnsAllErrorsIn400_US04()
+        {
+            using var db = new TestSqliteDb();
+            int badId;
+
+            using (var ctx = db.CreateContext())
+            {
+                var repo = new ItineraryRepository(ctx);
+                badId = (await repo.AddAsync(new Itinerary { Title = " ", Theme = "", Description = "   " })).Id;
+            }
+
+            var editor = CreateController(db, AppRoles.Editor);
+            var bad = Assert.IsType<BadRequestObjectResult>((await editor.Publish(badId, CancellationToken.None)).Result);
+            var error = Assert.IsType<ApiErrorResponse>(bad.Value);
+            Assert.NotNull(error.Errors);
+            Assert.Equal(4, error.Errors!["publish"].Length);
         }
     }
 }

@@ -71,7 +71,7 @@ namespace InteractiveItinerary.Tests
         public async Task PatchPublish_EnforcesAuthAndPreconditionsOverHttp()
         {
             var createResp = await Client.SendAsync(Request(HttpMethod.Post, "/api/itineraries/create", AppRoles.Editor,
-                new CreateItineraryDTO { Title = "Empty", Theme = "Art" }));
+                new CreateItineraryDTO { Title = "Empty", Theme = "Art", Description = "Desc", GeographicArea = "Italy" }));
             var draft = (await createResp.Content.ReadFromJsonAsync<ItineraryDTO>())!;
 
             // Unauthenticated -> 401

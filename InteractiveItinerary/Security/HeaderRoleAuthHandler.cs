@@ -7,12 +7,13 @@ namespace InteractiveItinerary.Security
 {
     /// <summary>
     /// PLACEHOLDER authentication handler for development/testing until real auth (e.g., JWT) is wired up.
-    /// Reads the <c>X-User-Role</c> request header (e.g., <c>Editor</c>, <c>Viewer</c>) to build a <see cref="ClaimsPrincipal"/>.
+    /// Reads <c>X-User-Role</c> (e.g., <c>Editor</c>, <c>Viewer</c>) and optional <c>X-User-Id</c> (defaults to <c>1</c>).
     /// </summary>
     public class HeaderRoleAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
     {
         public const string SchemeName = "HeaderRole";
         public const string RoleHeaderName = "X-User-Role";
+        public const string UserIdHeaderName = "X-User-Id";
 
         public HeaderRoleAuthHandler(
             IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -27,7 +28,16 @@ namespace InteractiveItinerary.Security
             if (!Request.Headers.TryGetValue(RoleHeaderName, out var roles) || string.IsNullOrWhiteSpace(roles))
                 return Task.FromResult(AuthenticateResult.NoResult());
 
-            var claims = new List<Claim> { new(ClaimTypes.Name, "dev-user") };
+            var userId = Request.Headers.TryGetValue(UserIdHeaderName, out var rawId) && !string.IsNullOrWhiteSpace(rawId)
+                ? rawId.ToString().Trim()
+                : "1";
+
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, userId),
+                new(ClaimTypes.Name, $"dev-user-{userId}")
+            };
+
             foreach (var role in roles.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 claims.Add(new Claim(ClaimTypes.Role, role));
 

@@ -37,6 +37,20 @@ namespace InteractiveItinerary.Entities
         [MaxLength(200, ErrorMessage = "Geographic area cannot exceed 200 characters.")]
         public string? GeographicArea { get; set; }
 
+        public int EditorId { get; set; } = 1;
+        public Editor? Editor { get; set; }
+
+        public List<Segment> Segments { get; set; } = new();
+
+        public void EnsureOwnedBy(int editorId)
+        {
+            if (EditorId != editorId)
+            {
+                throw new UnauthorizedAccessException(
+                    $"Editor {editorId} is not authorized to access or modify itinerary {Id}.");
+            }
+        }
+
         /// <summary>
         /// Adds a stop to this draft itinerary, enforcing DRAFT status and uniqueness within the route.
         /// </summary>
@@ -125,22 +139,35 @@ namespace InteractiveItinerary.Entities
 
         /// <summary>
         /// Validates publishing preconditions and transitions this itinerary from DRAFT to PUBLISHED.
+        /// Collects all unmet preconditions before throwing <see cref="PublishValidationException"/>.
         /// Once published, the itinerary becomes immutable (it cannot be edited, though it can be deleted).
         /// </summary>
         public void Publish()
         {
             EnsureDraft("publish");
 
+            var errors = new List<string>();
+
             if (string.IsNullOrWhiteSpace(Title))
-                throw new InvalidOperationException("Itinerary must have a title before publishing.");
+                errors.Add("Itinerary must have a title before publishing.");
 
             if (string.IsNullOrWhiteSpace(Theme))
-                throw new InvalidOperationException("Itinerary must have a theme before publishing.");
+                errors.Add("Itinerary must have a theme before publishing.");
+
+            if (string.IsNullOrWhiteSpace(Description))
+                errors.Add("Itinerary must have a description before publishing.");
 
             if (Stops.Count < 2)
-                throw new InvalidOperationException("Itinerary must have at least 2 stops before publishing.");
+                errors.Add("Itinerary must have at least 2 stops before publishing.");
 
-            EnsureDistinctStops();
+            if (Stops.Where(s => s.Id > 0).Select(s => s.Id).Distinct().Count() != Stops.Count(s => s.Id > 0))
+                errors.Add("Itinerary cannot contain duplicate stops.");
+
+            if (Stops.Select(s => (s.Location.Latitude, s.Location.Longitude)).Distinct().Count() != Stops.Count)
+                errors.Add("Itinerary cannot contain stops with duplicate coordinates.");
+
+            if (errors.Count > 0)
+                throw new PublishValidationException(errors);
 
             Status = ItineraryStatus.PUBLISHED;
             PublishedAt = DateTime.UtcNow;
@@ -156,15 +183,6 @@ namespace InteractiveItinerary.Entities
                 throw new InvalidOperationException(
                     $"Itinerary {Id} already contains a stop at coordinates ({latitude}, {longitude}).");
             }
-        }
-
-        private void EnsureDistinctStops()
-        {
-            if (Stops.Where(s => s.Id > 0).Select(s => s.Id).Distinct().Count() != Stops.Count(s => s.Id > 0))
-                throw new InvalidOperationException("Itinerary cannot contain duplicate stops.");
-
-            if (Stops.Select(s => (s.Location.Latitude, s.Location.Longitude)).Distinct().Count() != Stops.Count)
-                throw new InvalidOperationException("Itinerary cannot contain stops with duplicate coordinates.");
         }
 
         private void EnsureDraft(string operation)

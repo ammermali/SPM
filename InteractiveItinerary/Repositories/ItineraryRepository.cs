@@ -17,6 +17,7 @@ namespace InteractiveItinerary.Repositories
         {
             var itinerary = await _context.Itineraries
                 .Include(i => i.Stops)
+                .Include(i => i.Segments.OrderBy(s => s.SequenceIndex))
                 .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
 
             if (itinerary != null)
@@ -34,6 +35,12 @@ namespace InteractiveItinerary.Repositories
         public async Task<Itinerary> AddAsync(Itinerary itinerary, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(itinerary);
+
+            if (itinerary.EditorId <= 0)
+                itinerary.EditorId = 1;
+
+            if (!await _context.Editors.AnyAsync(e => e.Id == itinerary.EditorId, cancellationToken))
+                _context.Editors.Add(new Editor { Id = itinerary.EditorId, Name = $"Editor {itinerary.EditorId}" });
 
             var resolvedStops = await ResolveStopsAsync(itinerary.Stops, cancellationToken);
             itinerary.Stops.Clear();
@@ -200,6 +207,7 @@ namespace InteractiveItinerary.Repositories
             var itineraries = await query
                 .AsNoTracking()
                 .Include(i => i.Stops)
+                .Include(i => i.Segments.OrderBy(s => s.SequenceIndex))
                 .OrderBy(i => i.Id)
                 .ToListAsync(cancellationToken);
 
@@ -332,6 +340,24 @@ namespace InteractiveItinerary.Repositories
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
             await action(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+        }
+
+        public async Task ReplaceSegmentsAsync(
+            int itineraryId,
+            IReadOnlyList<Segment> segments,
+            CancellationToken cancellationToken = default)
+        {
+            var existing = await _context.Segments
+                .Where(s => s.ItineraryId == itineraryId)
+                .ToListAsync(cancellationToken);
+
+            _context.Segments.RemoveRange(existing);
+
+            foreach (var segment in segments)
+                segment.ItineraryId = itineraryId;
+
+            await _context.Segments.AddRangeAsync(segments, cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
         }
     }
 }

@@ -25,7 +25,7 @@ namespace InteractiveItinerary.Tests
                 stop2Id = s2.Id;
 
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Rome Walk" })).Id;
+                itineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Rome Walk"))).Id;
             }
 
             using (var ctx = db.CreateContext())
@@ -80,7 +80,7 @@ namespace InteractiveItinerary.Tests
             using (var ctx = db.CreateContext())
             {
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Draft" })).Id;
+                itineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Draft"))).Id;
             }
 
             using (var ctx = db.CreateContext())
@@ -117,7 +117,7 @@ namespace InteractiveItinerary.Tests
                 stopId = stop.Id;
 
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Draft" })).Id;
+                itineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Draft"))).Id;
                 await svc.AddStopAsync(itineraryId, stopId);
             }
 
@@ -166,7 +166,7 @@ namespace InteractiveItinerary.Tests
             using (var ctx = db.CreateContext())
             {
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Rome" })).Id;
+                itineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Rome"))).Id;
             }
 
             using (var ctx = db.CreateContext())
@@ -207,7 +207,7 @@ namespace InteractiveItinerary.Tests
             using (var ctx = db.CreateContext())
             {
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Rome" })).Id;
+                itineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Rome"))).Id;
                 stopId = (await svc.AddStopAsync(itineraryId, new StopRequestDTO
                 {
                     Name = "Old Name",
@@ -263,7 +263,7 @@ namespace InteractiveItinerary.Tests
             using (var ctx = db.CreateContext())
             {
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
-                itineraryId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Coord Test" })).Id;
+                itineraryId = (await svc.CreateDraftAsync(TestSqliteDb.MakeCreateDto("Coord Test"))).Id;
                 stopId = (await svc.AddStopAsync(itineraryId, new StopRequestDTO
                 {
                     Name = "Valid",

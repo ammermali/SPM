@@ -11,9 +11,9 @@ namespace InteractiveItinerary.Tests
         public async Task PostAndPutStops_EndToEnd_PersistsChangesAndEnforcesStopMembership()
         {
             var d1 = (await (await Client.SendAsync(Request(HttpMethod.Post, "/api/itineraries/create", AppRoles.Editor,
-                new CreateItineraryDTO { Title = "Draft 1", Theme = "Art" }))).Content.ReadFromJsonAsync<ItineraryDTO>())!;
+                new CreateItineraryDTO { Title = "Draft 1", Theme = "Art", Description = "Desc", GeographicArea = "Italy" }))).Content.ReadFromJsonAsync<ItineraryDTO>())!;
             var d2 = (await (await Client.SendAsync(Request(HttpMethod.Post, "/api/itineraries/create", AppRoles.Editor,
-                new CreateItineraryDTO { Title = "Draft 2", Theme = "History" }))).Content.ReadFromJsonAsync<ItineraryDTO>())!;
+                new CreateItineraryDTO { Title = "Draft 2", Theme = "History", Description = "Desc", GeographicArea = "Italy" }))).Content.ReadFromJsonAsync<ItineraryDTO>())!;
 
             // POST stop to Draft 1
             var postResp = await Client.SendAsync(Request(HttpMethod.Post, $"/api/itineraries/{d1.Id}/stops", AppRoles.Editor,
@@ -68,7 +68,7 @@ namespace InteractiveItinerary.Tests
         public async Task PostAndPutStops_EnforcesRoleAndCoordinateValidationOverHttp()
         {
             var draft = (await (await Client.SendAsync(Request(HttpMethod.Post, "/api/itineraries/create", AppRoles.Editor,
-                new CreateItineraryDTO { Title = "Auth Test", Theme = "Art" }))).Content.ReadFromJsonAsync<ItineraryDTO>())!;
+                new CreateItineraryDTO { Title = "Auth Test", Theme = "Art", Description = "Desc", GeographicArea = "Italy" }))).Content.ReadFromJsonAsync<ItineraryDTO>())!;
 
             var validStop = new StopRequestDTO
             {

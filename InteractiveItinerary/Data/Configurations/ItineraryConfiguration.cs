@@ -42,6 +42,17 @@ namespace InteractiveItinerary.Data.Configurations
                 v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : (DateTime?)null);
 
             builder.HasIndex(i => i.Status);
+            builder.HasIndex(i => i.EditorId);
+
+            builder.HasOne(i => i.Editor)
+                .WithMany(e => e.Itineraries)
+                .HasForeignKey(i => i.EditorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasMany(i => i.Segments)
+                .WithOne()
+                .HasForeignKey(s => s.ItineraryId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // Many-to-many Itinerary <-> Stop through the ItineraryStop join entity (with payload: Position).
             builder.HasMany(i => i.Stops)

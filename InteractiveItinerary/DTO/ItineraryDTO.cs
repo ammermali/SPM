@@ -7,6 +7,8 @@ namespace InteractiveItinerary.DTO
     {
         public int Id { get; set; }
 
+        public int EditorId { get; set; }
+
         [MaxLength(200, ErrorMessage = "Title cannot exceed 200 characters.")]
         public string? Title { get; set; }
 
@@ -17,6 +19,8 @@ namespace InteractiveItinerary.DTO
         public string? Theme { get; set; }
 
         public List<int> Stops { get; set; } = new List<int>();
+
+        public List<SegmentDTO> Segments { get; set; } = new List<SegmentDTO>();
 
         public ItineraryStatus Status { get; set; } = ItineraryStatus.DRAFT;
 
@@ -36,10 +40,15 @@ namespace InteractiveItinerary.DTO
         public ItineraryDTO(Itinerary itinerary)
         {
             Id = itinerary.Id;
+            EditorId = itinerary.EditorId;
             Title = itinerary.Title;
             Description = itinerary.Description;
             Theme = itinerary.Theme;
             Stops = itinerary.Stops.Select(s => s.Id).ToList();
+            Segments = itinerary.Segments
+                .OrderBy(s => s.SequenceIndex)
+                .Select(s => new SegmentDTO(s))
+                .ToList();
             Status = itinerary.Status;
             CreatedAt = itinerary.CreatedAt;
             UpdatedAt = itinerary.UpdatedAt;

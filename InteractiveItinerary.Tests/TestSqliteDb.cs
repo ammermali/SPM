@@ -1,4 +1,5 @@
 using InteractiveItinerary.Data;
+using InteractiveItinerary.DTO;
 using InteractiveItinerary.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +35,14 @@ namespace InteractiveItinerary.Tests
             Name = name,
             Description = $"{name} description",
             Location = new Location(lat, lon, $"{name} street")
+        };
+
+        public static CreateItineraryDTO MakeCreateDto(string title = "Test Itinerary") => new()
+        {
+            Title = title,
+            Description = $"{title} description",
+            Theme = "Culture",
+            GeographicArea = "Italy"
         };
 
         public void Dispose() => _connection.Dispose();

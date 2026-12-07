@@ -13,6 +13,8 @@ namespace InteractiveItinerary.Data
         public DbSet<Itinerary> Itineraries => Set<Itinerary>();
         public DbSet<Stop> Stops => Set<Stop>();
         public DbSet<ItineraryStop> ItineraryStops => Set<ItineraryStop>();
+        public DbSet<Editor> Editors => Set<Editor>();
+        public DbSet<Segment> Segments => Set<Segment>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

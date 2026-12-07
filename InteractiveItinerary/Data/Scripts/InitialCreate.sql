@@ -130,3 +130,49 @@ VALUES ('20261119160507_AddEntityConstraints', '8.0.11');
 
 COMMIT;
 
+BEGIN TRANSACTION;
+
+ALTER TABLE "Itineraries" ADD "PublishedAt" TEXT NULL;
+
+CREATE TABLE "ef_temp_Itineraries" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Itineraries" PRIMARY KEY AUTOINCREMENT,
+    "CreatedAt" TEXT NOT NULL,
+    "Description" TEXT NULL,
+    "GeographicArea" TEXT NULL,
+    "PublishedAt" TEXT NULL,
+    "Status" TEXT NOT NULL,
+    "Theme" TEXT NULL,
+    "Title" TEXT NULL,
+    "UpdatedAt" TEXT NOT NULL,
+    CONSTRAINT "CK_Itineraries_PublishedAt" CHECK ("Status" <> 'PUBLISHED' OR "PublishedAt" IS NOT NULL),
+    CONSTRAINT "CK_Itineraries_Status" CHECK ("Status" IN ('DRAFT', 'PUBLISHED')),
+    CONSTRAINT "CK_Itineraries_UpdatedAt" CHECK ("UpdatedAt" >= "CreatedAt")
+);
+
+INSERT INTO "ef_temp_Itineraries" ("Id", "CreatedAt", "Description", "GeographicArea", "PublishedAt", "Status", "Theme", "Title", "UpdatedAt")
+SELECT "Id", "CreatedAt", "Description", "GeographicArea", "PublishedAt", "Status", "Theme", "Title", "UpdatedAt"
+FROM "Itineraries";
+
+COMMIT;
+
+PRAGMA foreign_keys = 0;
+
+BEGIN TRANSACTION;
+
+DROP TABLE "Itineraries";
+
+ALTER TABLE "ef_temp_Itineraries" RENAME TO "Itineraries";
+
+COMMIT;
+
+PRAGMA foreign_keys = 1;
+
+BEGIN TRANSACTION;
+
+CREATE INDEX "IX_Itineraries_Status" ON "Itineraries" ("Status");
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261202161434_AddItineraryPublishedAt', '8.0.11');
+
+COMMIT;
+

@@ -29,6 +29,11 @@ builder.Services.AddDbContext<ItineraryDbContext>(options =>
     options.UseSqlite(sqlite.ToString()));
 
 builder.Services.AddScoped<IItineraryRepository, ItineraryRepository>();
+builder.Services.AddHttpClient<ISegmentRouter, OsrmSegmentRouter>(client =>
+{
+    client.BaseAddress = new Uri("https://router.project-osrm.org/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
 builder.Services.AddScoped<IItineraryService, ItineraryService>();
 
 builder.Services.AddAuthentication(HeaderRoleAuthHandler.SchemeName)

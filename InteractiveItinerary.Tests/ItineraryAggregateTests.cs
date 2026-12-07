@@ -78,6 +78,7 @@ namespace InteractiveItinerary.Tests
                 Id = 1,
                 Title = "Hidden Rome",
                 Theme = "Architecture",
+                Description = "Backstreet walk",
                 Status = ItineraryStatus.DRAFT,
                 Stops = { s1, s2 }
             };
@@ -98,22 +99,25 @@ namespace InteractiveItinerary.Tests
         }
 
         [Fact]
-        public void Publish_MissingPreconditions_ThrowsInvalidOperationExceptionAndStaysDraft()
+        public void Publish_MissingPreconditions_ReportsAllShortcomingsAndStaysDraft()
         {
             var s1 = new Stop { Id = 1, Name = "S1", Description = "d1", Location = new Location(41.9, 12.5, "a1") };
-            var s2 = new Stop { Id = 2, Name = "S2", Description = "d2", Location = new Location(42.0, 12.6, "a2") };
 
-            var noTitle = new Itinerary { Title = "   ", Theme = "Art", Stops = { s1, s2 } };
-            Assert.Throws<InvalidOperationException>(() => noTitle.Publish());
-            Assert.Equal(ItineraryStatus.DRAFT, noTitle.Status);
+            var incomplete = new Itinerary
+            {
+                Title = "   ",
+                Theme = null,
+                Description = "",
+                Stops = { s1 }
+            };
 
-            var noTheme = new Itinerary { Title = "Title", Theme = null, Stops = { s1, s2 } };
-            Assert.Throws<InvalidOperationException>(() => noTheme.Publish());
-            Assert.Equal(ItineraryStatus.DRAFT, noTheme.Status);
-
-            var oneStop = new Itinerary { Title = "Title", Theme = "Art", Stops = { s1 } };
-            Assert.Throws<InvalidOperationException>(() => oneStop.Publish());
-            Assert.Equal(ItineraryStatus.DRAFT, oneStop.Status);
+            var ex = Assert.Throws<PublishValidationException>(() => incomplete.Publish());
+            Assert.Equal(4, ex.Errors.Count);
+            Assert.Contains(ex.Errors, e => e.Contains("title", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(ex.Errors, e => e.Contains("theme", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(ex.Errors, e => e.Contains("description", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(ex.Errors, e => e.Contains("2 stops", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(ItineraryStatus.DRAFT, incomplete.Status);
         }
     }
 }

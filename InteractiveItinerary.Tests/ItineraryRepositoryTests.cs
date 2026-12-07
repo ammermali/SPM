@@ -296,6 +296,7 @@ namespace InteractiveItinerary.Tests
                 {
                     Title = "Published Route",
                     Theme = "Art",
+                    Description = "Art walk",
                     Stops = { TestSqliteDb.MakeStop("S1", 41.91, 12.51), TestSqliteDb.MakeStop("S2", 41.92, 12.52) }
                 };
                 await repo.AddAsync(it);

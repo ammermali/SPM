@@ -73,34 +73,52 @@ namespace InteractiveItinerary.Tests
         }
 
         [Fact]
-        public async Task PublishAsync_EmptyOrIncompleteDraft_ThrowsInvalidOperationAndStaysDraft()
+        public async Task PublishAsync_EmptyOrIncompleteDraft_ThrowsPublishValidationExceptionWithAllErrorsAndStaysDraft()
         {
             using var db = new TestSqliteDb();
-            int emptyId, oneStopId, missingThemeId;
+            int emptyId, oneStopId, missingDescId;
 
             using (var ctx = db.CreateContext())
             {
-                var svc = new ItineraryService(new ItineraryRepository(ctx));
+                var repo = new ItineraryRepository(ctx);
+                var svc = new ItineraryService(repo);
 
-                emptyId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "Empty", Theme = "Art" })).Id;
+                emptyId = (await svc.CreateDraftAsync(new CreateItineraryDTO
+                {
+                    Title = "Empty",
+                    Theme = "Art",
+                    Description = "Desc",
+                    GeographicArea = "Italy"
+                })).Id;
 
-                oneStopId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "One Stop", Theme = "Art" })).Id;
+                oneStopId = (await svc.CreateDraftAsync(new CreateItineraryDTO
+                {
+                    Title = "One Stop",
+                    Theme = "Art",
+                    Description = "Desc",
+                    GeographicArea = "Italy"
+                })).Id;
                 await svc.AddStopAsync(oneStopId, MakeStopRequest("Only Stop", 41.91, 12.51));
 
-                missingThemeId = (await svc.CreateDraftAsync(new CreateItineraryDTO { Title = "No Theme", Theme = "   " })).Id;
-                await svc.AddStopAsync(missingThemeId, MakeStopRequest("S1", 41.91, 12.51));
-                await svc.AddStopAsync(missingThemeId, MakeStopRequest("S2", 41.92, 12.52));
+                missingDescId = (await repo.AddAsync(new Itinerary
+                {
+                    Title = "No Desc",
+                    Theme = "Art",
+                    Description = "   ",
+                    Stops = { TestSqliteDb.MakeStop("S1", 41.91, 12.51), TestSqliteDb.MakeStop("S2", 41.92, 12.52) }
+                })).Id;
             }
 
             using (var ctx = db.CreateContext())
             {
                 var svc = new ItineraryService(new ItineraryRepository(ctx));
 
-                await Assert.ThrowsAsync<InvalidOperationException>(() => svc.PublishAsync(emptyId));
-                await Assert.ThrowsAsync<InvalidOperationException>(() => svc.PublishAsync(oneStopId));
-                await Assert.ThrowsAsync<InvalidOperationException>(() => svc.PublishAsync(missingThemeId));
+                await Assert.ThrowsAsync<PublishValidationException>(() => svc.PublishAsync(emptyId));
+                await Assert.ThrowsAsync<PublishValidationException>(() => svc.PublishAsync(oneStopId));
+                var descEx = await Assert.ThrowsAsync<PublishValidationException>(() => svc.PublishAsync(missingDescId));
+                Assert.Contains(descEx.Errors, e => e.Contains("description", StringComparison.OrdinalIgnoreCase));
 
-                foreach (var id in new[] { emptyId, oneStopId, missingThemeId })
+                foreach (var id in new[] { emptyId, oneStopId, missingDescId })
                 {
                     var draft = await svc.GetByIdAsync(id);
                     Assert.NotNull(draft);

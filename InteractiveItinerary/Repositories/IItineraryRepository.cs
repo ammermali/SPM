@@ -54,5 +54,8 @@ namespace InteractiveItinerary.Repositories
 
         /// <summary>Executes <paramref name="action"/> inside a database transaction when supported by the provider.</summary>
         Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
+
+        /// <summary>Replaces all calculated route segments for <paramref name="itineraryId"/>.</summary>
+        Task ReplaceSegmentsAsync(int itineraryId, IReadOnlyList<Segment> segments, CancellationToken cancellationToken = default);
     }
 }
