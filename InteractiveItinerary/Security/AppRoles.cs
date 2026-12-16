@@ -6,6 +6,7 @@ namespace InteractiveItinerary.Security
     public static class AppRoles
     {
         public const string Editor = "Editor";
+        public const string Operator = "Operator";
         public const string Viewer = "Viewer";
     }
 
@@ -13,5 +14,6 @@ namespace InteractiveItinerary.Security
     {
         public const string CanCreateItinerary = "CanCreateItinerary";
         public const string CanManageItineraries = "CanManageItineraries";
+        public const string CanProposeExperience = "CanProposeExperience";
     }
 }

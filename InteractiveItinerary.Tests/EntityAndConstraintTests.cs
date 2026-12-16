@@ -121,23 +121,31 @@ namespace InteractiveItinerary.Tests
                 Status = (ItineraryStatus)99
             });
 
-            await AssertDbRejected(db, new Itinerary
+            await AssertDbRejected(db, WithParticipationStatus(new Itinerary
             {
-                Title = "Invalid ParticipationStatus",
-                ParticipationStatus = (ParticipationStatus)99
-            });
+                Title = "Invalid ParticipationStatus"
+            }, (ParticipationStatus)99));
         }
 
         [Fact]
         public void Itinerary_InvalidParticipationStatus_FailsValidation()
         {
-            var itinerary = new Itinerary
+            var itinerary = WithParticipationStatus(new Itinerary
             {
-                Title = "Bad Participation",
-                ParticipationStatus = (ParticipationStatus)99
-            };
+                Title = "Bad Participation"
+            }, (ParticipationStatus)99);
 
             Assert.NotEmpty(Validate(itinerary));
+        }
+
+        /// <summary>
+        /// ParticipationStatus has a private setter (it may only change through domain methods),
+        /// so invalid raw values are injected via reflection to exercise validation and DB constraints.
+        /// </summary>
+        private static Itinerary WithParticipationStatus(Itinerary itinerary, ParticipationStatus status)
+        {
+            typeof(Itinerary).GetProperty(nameof(Itinerary.ParticipationStatus))!.SetValue(itinerary, status);
+            return itinerary;
         }
 
         private static async Task AssertDbRejected(TestSqliteDb db, Itinerary invalid)

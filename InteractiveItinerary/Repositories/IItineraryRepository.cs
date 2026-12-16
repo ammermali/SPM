@@ -40,6 +40,12 @@ namespace InteractiveItinerary.Repositories
         Task<bool> UpdateAsync(Itinerary itinerary, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Persists only the participation status of an existing itinerary (allowed on PUBLISHED itineraries,
+        /// which are otherwise immutable). Returns <c>false</c> if the itinerary does not exist.
+        /// </summary>
+        Task<bool> UpdateParticipationStatusAsync(Itinerary itinerary, CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Deletes the itinerary and its stop links (shared stops are kept).
         /// Returns <c>false</c> if the itinerary does not exist.
         /// </summary>

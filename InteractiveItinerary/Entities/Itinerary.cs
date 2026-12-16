@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using InteractiveItinerary.Events;
 using InteractiveItinerary.Exceptions;
 
 namespace InteractiveItinerary.Entities
@@ -25,7 +26,15 @@ namespace InteractiveItinerary.Entities
 
         [Required(ErrorMessage = "Participation status is required.")]
         [EnumDataType(typeof(ParticipationStatus), ErrorMessage = "Participation status must be CLOSED or OPEN.")]
-        public ParticipationStatus ParticipationStatus { get; set; } = ParticipationStatus.CLOSED;
+        public ParticipationStatus ParticipationStatus { get; private set; } = ParticipationStatus.CLOSED;
+
+        /// <summary>True when the itinerary is open for participation (computed, not persisted).</summary>
+        public bool IsOpenForParticipation => ParticipationStatus == ParticipationStatus.OPEN;
+
+        /// <summary>
+        /// True when proposals may be submitted: the itinerary must be PUBLISHED and OPEN for participation (computed, not persisted).
+        /// </summary>
+        public bool CanAcceptProposals => Status == ItineraryStatus.PUBLISHED && ParticipationStatus == ParticipationStatus.OPEN;
 
         /// <summary>Set automatically (UTC) when the itinerary is first saved.</summary>
         [Required]
@@ -177,6 +186,60 @@ namespace InteractiveItinerary.Entities
             PublishedAt = DateTime.UtcNow;
         }
 
+        /// <summary>
+        /// Opens this PUBLISHED itinerary for participation and returns the resulting domain event.
+        /// Never changes <see cref="Status"/> or <see cref="PublishedAt"/>.
+        /// </summary>
+        /// <exception cref="ItineraryStateConflictException">The itinerary is not PUBLISHED or is already OPEN.</exception>
+        public ItineraryOpenedForParticipation OpenParticipation()
+        {
+            EnsurePublished("open participation on");
+
+            if (ParticipationStatus == ParticipationStatus.OPEN)
+            {
+                throw new ItineraryStateConflictException(
+                    $"Itinerary {Id} is already open for participation.");
+            }
+
+            var now = DateTime.UtcNow;
+            ParticipationStatus = ParticipationStatus.OPEN;
+            UpdatedAt = now;
+
+            return new ItineraryOpenedForParticipation(Id, EditorId, now);
+        }
+
+        /// <summary>
+        /// Closes participation on this PUBLISHED itinerary. Never changes <see cref="Status"/> or <see cref="PublishedAt"/>.
+        /// </summary>
+        /// <exception cref="ItineraryStateConflictException">The itinerary is not PUBLISHED or is already CLOSED.</exception>
+        public void CloseParticipation()
+        {
+            EnsurePublished("close participation on");
+
+            if (ParticipationStatus == ParticipationStatus.CLOSED)
+            {
+                throw new ItineraryStateConflictException(
+                    $"Itinerary {Id} is already closed for participation.");
+            }
+
+            ParticipationStatus = ParticipationStatus.CLOSED;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Guard for proposal submission: the itinerary must be PUBLISHED and OPEN for participation.
+        /// </summary>
+        /// <exception cref="ItineraryStateConflictException">Proposals cannot currently be accepted.</exception>
+        public void EnsureOpenForParticipation()
+        {
+            if (!CanAcceptProposals)
+            {
+                throw new ItineraryStateConflictException(
+                    $"Itinerary {Id} is not accepting proposals (status: {Status}, participation: {ParticipationStatus}); " +
+                    "it must be PUBLISHED and OPEN for participation.");
+            }
+        }
+
         /// <summary>Ensures no other stop in this itinerary already has the given coordinates.</summary>
         public void EnsureNoDuplicateCoordinates(double latitude, double longitude, Stop? excludeStop = null)
         {
@@ -195,6 +258,15 @@ namespace InteractiveItinerary.Entities
             {
                 throw new ItineraryStateConflictException(
                     $"Cannot {operation} itinerary {Id} because its status is {Status}; only DRAFT itineraries can be modified.");
+            }
+        }
+
+        private void EnsurePublished(string operation)
+        {
+            if (Status != ItineraryStatus.PUBLISHED)
+            {
+                throw new ItineraryStateConflictException(
+                    $"Cannot {operation} itinerary {Id} because its status is {Status}; only PUBLISHED itineraries can change participation.");
             }
         }
     }

@@ -40,5 +40,15 @@ namespace InteractiveItinerary.Services
             CancellationToken cancellationToken = default);
 
         Task<ItineraryDTO> PublishAsync(int itineraryId, int editorId = 1, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Opens (<paramref name="isOpen"/> = true) or closes participation on a PUBLISHED itinerary owned by <paramref name="editorId"/>.
+        /// Never changes the itinerary lifecycle status. Observers are notified of
+        /// <see cref="Events.ItineraryOpenedForParticipation"/> after a successful CLOSED → OPEN transition.
+        /// </summary>
+        /// <exception cref="KeyNotFoundException">The itinerary does not exist.</exception>
+        /// <exception cref="UnauthorizedAccessException">The editor does not own the itinerary.</exception>
+        /// <exception cref="Exceptions.ItineraryStateConflictException">The itinerary is a DRAFT or already in the requested state.</exception>
+        Task<ItineraryDTO> SetParticipationAsync(int itineraryId, bool isOpen, int editorId = 1, CancellationToken cancellationToken = default);
     }
 }

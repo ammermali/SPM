@@ -4,6 +4,7 @@
 
 using InteractiveItinerary.Data;
 using InteractiveItinerary.DTO;
+using InteractiveItinerary.Events;
 using InteractiveItinerary.Repositories;
 using InteractiveItinerary.Security;
 using InteractiveItinerary.Services;
@@ -29,12 +30,40 @@ builder.Services.AddDbContext<ItineraryDbContext>(options =>
     options.UseSqlite(sqlite.ToString()));
 
 builder.Services.AddScoped<IItineraryRepository, ItineraryRepository>();
-builder.Services.AddHttpClient<ISegmentRouter, OsrmSegmentRouter>(client =>
+builder.Services.AddScoped<IExperienceRepository, ExperienceRepository>();
+
+builder.Services.AddHttpClient<OsrmSegmentRouter>(client =>
 {
     client.BaseAddress = new Uri("https://router.project-osrm.org/");
     client.Timeout = TimeSpan.FromSeconds(3);
 });
+builder.Services.AddSingleton<ISegmentRouter>(sp =>
+{
+    var routerDbPath = builder.Configuration["Routing:RouterDbPath"];
+    if (!string.IsNullOrWhiteSpace(routerDbPath) && !Path.IsPathRooted(routerDbPath))
+        routerDbPath = Path.Combine(builder.Environment.ContentRootPath, routerDbPath);
+
+    var fallback = sp.GetRequiredService<OsrmSegmentRouter>();
+    var logger = sp.GetRequiredService<ILogger<ItineroSegmentRouter>>();
+    return new ItineroSegmentRouter(routerDbPath, fallback, logger);
+});
+
 builder.Services.AddScoped<IItineraryService, ItineraryService>();
+builder.Services.AddScoped<IExperienceService>(sp =>
+{
+    var maxDetour = builder.Configuration.GetValue<double?>("ExperienceEligibility:MaxDetourSeconds")
+        ?? ExperienceService.DefaultMaxDetourSeconds;
+
+    return new ExperienceService(
+        sp.GetRequiredService<IItineraryRepository>(),
+        sp.GetRequiredService<IExperienceRepository>(),
+        sp.GetRequiredService<ISegmentRouter>(),
+        maxDetour);
+});
+
+// Observer Pattern: domain event subject + observers (scoped so observers may later depend on the DbContext).
+builder.Services.AddScoped<IItineraryParticipationObserver, LoggingItineraryParticipationObserver>();
+builder.Services.AddScoped<IItineraryEventPublisher, ItineraryEventPublisher>();
 
 builder.Services.AddAuthentication(HeaderRoleAuthHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, HeaderRoleAuthHandler>(HeaderRoleAuthHandler.SchemeName, null);
@@ -44,6 +73,8 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole(AppRoles.Editor));
     options.AddPolicy(AuthorizationPolicies.CanManageItineraries, policy =>
         policy.RequireRole(AppRoles.Editor));
+    options.AddPolicy(AuthorizationPolicies.CanProposeExperience, policy =>
+        policy.RequireRole(AppRoles.Operator));
 });
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationMiddlewareResultHandler>();
 

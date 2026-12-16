@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using InteractiveItinerary.DTO;
 using InteractiveItinerary.Entities;
+using InteractiveItinerary.Events;
 using InteractiveItinerary.Repositories;
 
 namespace InteractiveItinerary.Services
@@ -9,11 +10,16 @@ namespace InteractiveItinerary.Services
     {
         private readonly IItineraryRepository _itineraryRepository;
         private readonly ISegmentRouter? _segmentRouter;
+        private readonly IItineraryEventPublisher? _eventPublisher;
 
-        public ItineraryService(IItineraryRepository itineraryRepository, ISegmentRouter? segmentRouter = null)
+        public ItineraryService(
+            IItineraryRepository itineraryRepository,
+            ISegmentRouter? segmentRouter = null,
+            IItineraryEventPublisher? eventPublisher = null)
         {
             _itineraryRepository = itineraryRepository;
             _segmentRouter = segmentRouter;
+            _eventPublisher = eventPublisher;
         }
 
         public async Task<ItineraryDTO> CreateDraftAsync(
@@ -221,6 +227,38 @@ namespace InteractiveItinerary.Services
                 await _itineraryRepository.UpdateAsync(itinerary, ct);
                 result = new ItineraryDTO(itinerary);
             }, cancellationToken);
+
+            return result!;
+        }
+
+        public async Task<ItineraryDTO> SetParticipationAsync(
+            int itineraryId,
+            bool isOpen,
+            int editorId = 1,
+            CancellationToken cancellationToken = default)
+        {
+            ItineraryDTO? result = null;
+            ItineraryOpenedForParticipation? openedEvent = null;
+
+            await _itineraryRepository.ExecuteInTransactionAsync(async ct =>
+            {
+                var itinerary = await LoadOwnedItineraryAsync(itineraryId, editorId, ct);
+
+                if (isOpen)
+                    openedEvent = itinerary.OpenParticipation();
+                else
+                    itinerary.CloseParticipation();
+
+                // UpdateAsync rejects PUBLISHED itineraries (content lock), so only the participation status is persisted.
+                if (!await _itineraryRepository.UpdateParticipationStatusAsync(itinerary, ct))
+                    throw new KeyNotFoundException($"Itinerary with Id {itineraryId} does not exist.");
+
+                result = new ItineraryDTO(itinerary);
+            }, cancellationToken);
+
+            // Observers are notified only after the new state has been committed.
+            if (openedEvent is not null && _eventPublisher is not null)
+                await _eventPublisher.NotifyItineraryOpenedAsync(openedEvent, cancellationToken);
 
             return result!;
         }

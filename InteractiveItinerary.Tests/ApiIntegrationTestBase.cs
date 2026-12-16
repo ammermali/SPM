@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using InteractiveItinerary.Controllers;
 using InteractiveItinerary.Data;
+using InteractiveItinerary.Events;
 using InteractiveItinerary.Repositories;
 using InteractiveItinerary.Security;
 using InteractiveItinerary.Services;
@@ -26,7 +27,14 @@ namespace InteractiveItinerary.Tests
                 {
                     services.AddScoped<ItineraryDbContext>(_ => Db.CreateContext());
                     services.AddScoped<IItineraryRepository, ItineraryRepository>();
+                    services.AddScoped<IExperienceRepository, ExperienceRepository>();
                     services.AddScoped<IItineraryService, ItineraryService>();
+                    services.AddScoped<IExperienceService, ExperienceService>();
+
+                    // Observer Pattern wiring mirrors Program.cs.
+                    services.AddScoped<IItineraryParticipationObserver, LoggingItineraryParticipationObserver>();
+                    services.AddScoped<IItineraryEventPublisher, ItineraryEventPublisher>();
+                    ConfigureAdditionalServices(services);
 
                     services.AddAuthentication(HeaderRoleAuthHandler.SchemeName)
                         .AddScheme<AuthenticationSchemeOptions, HeaderRoleAuthHandler>(HeaderRoleAuthHandler.SchemeName, null);
@@ -34,6 +42,7 @@ namespace InteractiveItinerary.Tests
                     {
                         options.AddPolicy(AuthorizationPolicies.CanCreateItinerary, p => p.RequireRole(AppRoles.Editor));
                         options.AddPolicy(AuthorizationPolicies.CanManageItineraries, p => p.RequireRole(AppRoles.Editor));
+                        options.AddPolicy(AuthorizationPolicies.CanProposeExperience, p => p.RequireRole(AppRoles.Operator));
                     });
                     services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationMiddlewareResultHandler>();
 
@@ -50,6 +59,14 @@ namespace InteractiveItinerary.Tests
 
             _server = new TestServer(builder);
             Client = _server.CreateClient();
+        }
+
+        /// <summary>
+        /// Hook for derived test classes to register extra services (e.g. recording observers).
+        /// Invoked from the base constructor, so overrides must only rely on field initializers.
+        /// </summary>
+        protected virtual void ConfigureAdditionalServices(IServiceCollection services)
+        {
         }
 
         protected static HttpRequestMessage Request(HttpMethod method, string url, string? role = null, object? body = null)

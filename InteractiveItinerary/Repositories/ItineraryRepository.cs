@@ -125,7 +125,6 @@ namespace InteractiveItinerary.Repositories
             existing.Description = itinerary.Description;
             existing.Theme = itinerary.Theme;
             existing.Status = itinerary.Status;
-            existing.ParticipationStatus = itinerary.ParticipationStatus;
             existing.PublishedAt = itinerary.PublishedAt;
             existing.GeographicArea = itinerary.GeographicArea;
             // CreatedAt / UpdatedAt are managed by ItineraryDbContext.
@@ -133,6 +132,29 @@ namespace InteractiveItinerary.Repositories
             var resolvedStops = await ResolveStopsAsync(incomingStops, cancellationToken);
             existing.Stops.Clear();
             existing.Stops.AddRange(resolvedStops);
+
+            // ParticipationStatus has a private setter (domain-controlled): copy it through the change tracker.
+            // Done after the stop list is resolved, because Entry() runs change detection on the graph.
+            _context.Entry(existing).Property(i => i.ParticipationStatus).CurrentValue = itinerary.ParticipationStatus;
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        public async Task<bool> UpdateParticipationStatusAsync(Itinerary itinerary, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(itinerary);
+
+            // Usually the same tracked instance returned by GetByIdAsync; otherwise load the tracked row.
+            var existing = await _context.Itineraries
+                .FirstOrDefaultAsync(i => i.Id == itinerary.Id, cancellationToken);
+
+            if (existing == null)
+                return false;
+
+            // Only ParticipationStatus is written: Status, PublishedAt, content and stops are never touched,
+            // so this is allowed on PUBLISHED (otherwise immutable) itineraries. UpdatedAt is set by the DbContext.
+            _context.Entry(existing).Property(i => i.ParticipationStatus).CurrentValue = itinerary.ParticipationStatus;
 
             await _context.SaveChangesAsync(cancellationToken);
             return true;

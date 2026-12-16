@@ -26,6 +26,8 @@ namespace InteractiveItinerary.DTO
 
         public ParticipationStatus ParticipationStatus { get; set; } = ParticipationStatus.CLOSED;
 
+        public bool IsOpenForParticipation { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }
@@ -53,6 +55,7 @@ namespace InteractiveItinerary.DTO
                 .ToList();
             Status = itinerary.Status;
             ParticipationStatus = itinerary.ParticipationStatus;
+            IsOpenForParticipation = itinerary.IsOpenForParticipation;
             CreatedAt = itinerary.CreatedAt;
             UpdatedAt = itinerary.UpdatedAt;
             PublishedAt = itinerary.PublishedAt;

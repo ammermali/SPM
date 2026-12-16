@@ -41,6 +41,99 @@ namespace InteractiveItinerary.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("InteractiveItinerary.Entities.Experience", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("DetourDurationSeconds")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("FromStopId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ItineraryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OperatorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("PriceIndication")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("PENDING");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ToStopId")
+                        .HasColumnType("INTEGER");
+
+                    b.ComplexProperty<Dictionary<string, object>>("Location", "InteractiveItinerary.Entities.Experience.Location#Location", b1 =>
+                        {
+                            b1.Property<string>("Address")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("Address");
+
+                            b1.Property<double>("Latitude")
+                                .HasColumnType("REAL")
+                                .HasColumnName("Latitude");
+
+                            b1.Property<double>("Longitude")
+                                .HasColumnType("REAL")
+                                .HasColumnName("Longitude");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromStopId");
+
+                    b.HasIndex("ItineraryId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("ToStopId");
+
+                    b.HasIndex("ItineraryId", "FromStopId", "ToStopId");
+
+                    b.ToTable("Experiences", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Experiences_Address_NotEmpty", "length(trim(\"Address\")) > 0");
+
+                            t.HasCheckConstraint("CK_Experiences_Description_NotEmpty", "length(trim(\"Description\")) > 0");
+
+                            t.HasCheckConstraint("CK_Experiences_DetourDurationSeconds", "\"DetourDurationSeconds\" >= 0");
+
+                            t.HasCheckConstraint("CK_Experiences_Latitude", "\"Latitude\" BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("CK_Experiences_Longitude", "\"Longitude\" BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("CK_Experiences_PriceIndication", "\"PriceIndication\" >= 0");
+
+                            t.HasCheckConstraint("CK_Experiences_Status", "\"Status\" IN ('PENDING', 'APPROVED', 'REJECTED')");
+
+                            t.HasCheckConstraint("CK_Experiences_Title_NotEmpty", "length(trim(\"Title\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("InteractiveItinerary.Entities.Itinerary", b =>
                 {
                     b.Property<int>("Id")
@@ -63,8 +156,10 @@ namespace InteractiveItinerary.Data.Migrations
 
                     b.Property<string>("ParticipationStatus")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("CLOSED");
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("TEXT");
@@ -216,6 +311,27 @@ namespace InteractiveItinerary.Data.Migrations
 
                             t.HasCheckConstraint("CK_Stops_Name_NotEmpty", "length(trim(\"Name\")) > 0");
                         });
+                });
+
+            modelBuilder.Entity("InteractiveItinerary.Entities.Experience", b =>
+                {
+                    b.HasOne("InteractiveItinerary.Entities.Stop", null)
+                        .WithMany()
+                        .HasForeignKey("FromStopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InteractiveItinerary.Entities.Itinerary", null)
+                        .WithMany()
+                        .HasForeignKey("ItineraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("InteractiveItinerary.Entities.Stop", null)
+                        .WithMany()
+                        .HasForeignKey("ToStopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("InteractiveItinerary.Entities.Itinerary", b =>

@@ -209,6 +209,35 @@ namespace InteractiveItinerary.Controllers
             });
         }
 
+        [HttpPatch("{id:int}/participation")]
+        [Authorize(Policy = AuthorizationPolicies.CanManageItineraries)]
+        [ProducesResponseType(typeof(ItineraryDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<ItineraryDTO>> SetParticipation(
+            int id,
+            [FromBody] SetParticipationDTO? dto,
+            CancellationToken cancellationToken)
+        {
+            return await ExecuteEditorActionAsync(dto, "change an itinerary's participation status", async body =>
+            {
+                if (body.IsOpen is not { } isOpen)
+                {
+                    return BadRequest(new ApiErrorResponse(
+                        StatusCodes.Status400BadRequest,
+                        "ValidationError",
+                        "The 'isOpen' field is required.",
+                        new Dictionary<string, string[]> { ["isOpen"] = new[] { "The 'isOpen' field is required." } }));
+                }
+
+                var updated = await _itineraryService.SetParticipationAsync(id, isOpen, GetCurrentEditorId(), cancellationToken);
+                return Ok(updated);
+            });
+        }
+
         private int GetCurrentEditorId()
         {
             var raw = User.FindFirstValue(ClaimTypes.NameIdentifier);

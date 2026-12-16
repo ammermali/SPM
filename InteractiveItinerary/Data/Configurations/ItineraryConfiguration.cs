@@ -37,7 +37,12 @@ namespace InteractiveItinerary.Data.Configurations
             builder.Property(i => i.ParticipationStatus)
                 .HasConversion<string>()
                 .HasMaxLength(20)
+                .HasDefaultValue(ParticipationStatus.CLOSED)
                 .IsRequired();
+
+            // Computed domain helpers, not persisted.
+            builder.Ignore(i => i.IsOpenForParticipation);
+            builder.Ignore(i => i.CanAcceptProposals);
 
             // SQLite has no DateTime type (stored as TEXT) and loses DateTimeKind:
             // timestamps are always written in UTC, so mark them as UTC when read back.
