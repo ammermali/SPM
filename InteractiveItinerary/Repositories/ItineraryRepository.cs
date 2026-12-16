@@ -141,7 +141,10 @@ namespace InteractiveItinerary.Repositories
             return true;
         }
 
-        public async Task<bool> UpdateParticipationStatusAsync(Itinerary itinerary, CancellationToken cancellationToken = default)
+        public async Task<bool> UpdateParticipationStatusAsync(
+            Itinerary itinerary,
+            ParticipationHistory? historyEntry = null,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(itinerary);
 
@@ -156,8 +159,23 @@ namespace InteractiveItinerary.Repositories
             // so this is allowed on PUBLISHED (otherwise immutable) itineraries. UpdatedAt is set by the DbContext.
             _context.Entry(existing).Property(i => i.ParticipationStatus).CurrentValue = itinerary.ParticipationStatus;
 
+            if (historyEntry is not null)
+                _context.ParticipationHistories.Add(historyEntry);
+
             await _context.SaveChangesAsync(cancellationToken);
             return true;
+        }
+
+        public async Task<IReadOnlyList<ParticipationHistory>> GetParticipationHistoryAsync(
+            int itineraryId,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.ParticipationHistories
+                .AsNoTracking()
+                .Where(h => h.ItineraryId == itineraryId)
+                .OrderBy(h => h.ChangedAtUtc)
+                .ThenBy(h => h.Id)
+                .ToListAsync(cancellationToken);
         }
 
         public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)

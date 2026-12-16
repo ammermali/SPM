@@ -220,10 +220,26 @@ namespace InteractiveItinerary.Tests
 
             using (var ctx = db.CreateContext())
             {
-                var reloaded = (await new ItineraryRepository(ctx).GetByIdAsync(id))!;
+                var repo = new ItineraryRepository(ctx);
+                var reloaded = (await repo.GetByIdAsync(id))!;
                 Assert.Equal(ParticipationStatus.CLOSED, reloaded.ParticipationStatus);
                 Assert.Equal(ItineraryStatus.PUBLISHED, reloaded.Status);
                 Assert.Equal(originalPublishedAt, reloaded.PublishedAt);
+
+                // AC06: editor, date and time are persisted for every participation status change.
+                var history = await repo.GetParticipationHistoryAsync(id);
+                Assert.Equal(2, history.Count);
+
+                Assert.Equal(5, history[0].EditorId);
+                Assert.Equal(ParticipationStatus.CLOSED, history[0].PreviousStatus);
+                Assert.Equal(ParticipationStatus.OPEN, history[0].NewStatus);
+                Assert.Equal(DateTimeKind.Utc, history[0].ChangedAtUtc.Kind);
+
+                Assert.Equal(5, history[1].EditorId);
+                Assert.Equal(ParticipationStatus.OPEN, history[1].PreviousStatus);
+                Assert.Equal(ParticipationStatus.CLOSED, history[1].NewStatus);
+                Assert.Equal(DateTimeKind.Utc, history[1].ChangedAtUtc.Kind);
+                Assert.True(history[1].ChangedAtUtc >= history[0].ChangedAtUtc);
             }
         }
 
@@ -247,6 +263,10 @@ namespace InteractiveItinerary.Tests
             await svc.SetParticipationAsync(publishedId, true, 1);
             await Assert.ThrowsAsync<ItineraryStateConflictException>(() => svc.SetParticipationAsync(publishedId, true, 1)); // OPEN -> OPEN
             Assert.Single(observer.Received);
+
+            var repo = new ItineraryRepository(ctx);
+            Assert.Empty(await repo.GetParticipationHistoryAsync(draftId));
+            Assert.Single(await repo.GetParticipationHistoryAsync(publishedId));
         }
 
         [Fact]

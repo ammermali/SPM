@@ -243,14 +243,24 @@ namespace InteractiveItinerary.Services
             await _itineraryRepository.ExecuteInTransactionAsync(async ct =>
             {
                 var itinerary = await LoadOwnedItineraryAsync(itineraryId, editorId, ct);
+                var previousStatus = itinerary.ParticipationStatus;
 
                 if (isOpen)
                     openedEvent = itinerary.OpenParticipation();
                 else
                     itinerary.CloseParticipation();
 
+                var historyEntry = new ParticipationHistory
+                {
+                    ItineraryId = itinerary.Id,
+                    EditorId = editorId,
+                    PreviousStatus = previousStatus,
+                    NewStatus = itinerary.ParticipationStatus,
+                    ChangedAtUtc = openedEvent?.OccurredAtUtc ?? itinerary.UpdatedAt
+                };
+
                 // UpdateAsync rejects PUBLISHED itineraries (content lock), so only the participation status is persisted.
-                if (!await _itineraryRepository.UpdateParticipationStatusAsync(itinerary, ct))
+                if (!await _itineraryRepository.UpdateParticipationStatusAsync(itinerary, historyEntry, ct))
                     throw new KeyNotFoundException($"Itinerary with Id {itineraryId} does not exist.");
 
                 result = new ItineraryDTO(itinerary);

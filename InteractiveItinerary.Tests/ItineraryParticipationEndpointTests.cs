@@ -90,6 +90,20 @@ namespace InteractiveItinerary.Tests
             Assert.False(persistedClosed.CanAcceptProposals);
 
             Assert.Single(_observer.Received);
+
+            // AC06: audit trail preserves editor, date and time for both transitions.
+            using var verifyCtx = Db.CreateContext();
+            var history = await new ItineraryRepository(verifyCtx).GetParticipationHistoryAsync(id);
+            Assert.Equal(2, history.Count);
+            Assert.Equal(4, history[0].EditorId);
+            Assert.Equal(ParticipationStatus.CLOSED, history[0].PreviousStatus);
+            Assert.Equal(ParticipationStatus.OPEN, history[0].NewStatus);
+            Assert.Equal(DateTimeKind.Utc, history[0].ChangedAtUtc.Kind);
+
+            Assert.Equal(4, history[1].EditorId);
+            Assert.Equal(ParticipationStatus.OPEN, history[1].PreviousStatus);
+            Assert.Equal(ParticipationStatus.CLOSED, history[1].NewStatus);
+            Assert.Equal(DateTimeKind.Utc, history[1].ChangedAtUtc.Kind);
         }
 
         [Fact]

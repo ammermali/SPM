@@ -41,9 +41,18 @@ namespace InteractiveItinerary.Repositories
 
         /// <summary>
         /// Persists only the participation status of an existing itinerary (allowed on PUBLISHED itineraries,
-        /// which are otherwise immutable). Returns <c>false</c> if the itinerary does not exist.
+        /// which are otherwise immutable) and optionally appends a <see cref="ParticipationHistory"/> audit record.
+        /// Returns <c>false</c> if the itinerary does not exist.
         /// </summary>
-        Task<bool> UpdateParticipationStatusAsync(Itinerary itinerary, CancellationToken cancellationToken = default);
+        Task<bool> UpdateParticipationStatusAsync(
+            Itinerary itinerary,
+            ParticipationHistory? historyEntry = null,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>Returns the chronological participation status change history for <paramref name="itineraryId"/>.</summary>
+        Task<IReadOnlyList<ParticipationHistory>> GetParticipationHistoryAsync(
+            int itineraryId,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Deletes the itinerary and its stop links (shared stops are kept).

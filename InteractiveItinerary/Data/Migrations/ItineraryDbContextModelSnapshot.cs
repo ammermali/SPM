@@ -223,6 +223,43 @@ namespace InteractiveItinerary.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("InteractiveItinerary.Entities.ParticipationHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EditorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ItineraryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PreviousStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItineraryId", "ChangedAtUtc");
+
+                    b.ToTable("ParticipationHistories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ParticipationHistories_NewStatus", "\"NewStatus\" IN ('CLOSED', 'OPEN')");
+
+                            t.HasCheckConstraint("CK_ParticipationHistories_PreviousStatus", "\"PreviousStatus\" IN ('CLOSED', 'OPEN')");
+                        });
+                });
+
             modelBuilder.Entity("InteractiveItinerary.Entities.Segment", b =>
                 {
                     b.Property<int>("Id")
@@ -357,6 +394,15 @@ namespace InteractiveItinerary.Data.Migrations
                         .WithMany()
                         .HasForeignKey("StopId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("InteractiveItinerary.Entities.ParticipationHistory", b =>
+                {
+                    b.HasOne("InteractiveItinerary.Entities.Itinerary", null)
+                        .WithMany()
+                        .HasForeignKey("ItineraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
